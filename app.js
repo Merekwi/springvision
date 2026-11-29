@@ -880,67 +880,48 @@
           if (!archives.length) {
             const empty = document.createElement('p');
             empty.className = 'archive-empty';
-            empty.textContent = 'Сохранённых снимков пока нет. Выбери сезон и нажми «Сохранить снимок».';
+            empty.textContent = 'Сохранённых сезонов пока нет. Выбери сезон и нажми «Сохранить снимок».';
             list.append(empty);
             return;
           }
-          const labels = { approved:'Одобрена', pending:'На проверке', rejected:'Отклонена', withdrawn:'Отозвана' };
           archives.forEach(archive => {
             const card = document.createElement('article');
             card.className = 'archive-admin-season';
-
             const header = document.createElement('div');
             header.className = 'archive-admin-season-header';
             const title = document.createElement('h3');
             title.textContent = '№' + archive.season_number + ' · ' + archive.season_title;
             const badge = document.createElement('span');
             badge.className = 'archive-status';
-            badge.textContent = archive.is_public ? 'Опубликован' : 'Служебный снимок';
+            badge.textContent = archive.is_public ? 'Опубликован' : 'Служебная запись';
             header.append(title, badge);
-
-            const meta = document.createElement('p');
-            const savedAt = archive.archived_at && Number.isFinite(Date.parse(archive.archived_at))
-              ? new Date(archive.archived_at).toLocaleString('ru-RU')
-              : 'дата неизвестна';
-            meta.textContent = 'Заявок: ' + Number(archive.entry_count || 0)
-              + ' · Одобрено: ' + Number(archive.participant_count || 0)
-              + ' · Снимок: ' + savedAt;
-            card.append(header, meta);
-            const mediaLinks = document.createElement('div');
-            mediaLinks.className = 'archive-admin-links';
-            const addArchiveLink = (parent, label, url) => {
-              if (typeof url !== 'string' || !url.trim()) return;
-              const link = document.createElement('a');
-              link.href = url;
-              link.target = '_blank';
-              link.rel = 'noopener noreferrer';
-              link.textContent = label;
-              parent.append(link);
-            };
-            addArchiveLink(mediaLinks, 'Логотип сезона ↗', archive.logo_url);
-            addArchiveLink(mediaLinks, 'Запись финала ↗', archive.recording_url);
-            addArchiveLink(mediaLinks, 'Общий рекап ↗', archive.combined_recap_url);
-            addArchiveLink(mediaLinks, 'Трансляция ↗', archive.twitch_url);
-            if (mediaLinks.childElementCount) card.append(mediaLinks);
 
             const entries = Array.isArray(archive.entries) ? archive.entries.slice() : [];
             entries.sort((a, b) => {
-              const orderA = Number(a.performance_order || 9999);
-              const orderB = Number(b.performance_order || 9999);
-              return orderA - orderB || String(a.country_name || '').localeCompare(String(b.country_name || ''), 'ru');
+              const placeA = Number.isInteger(a.placement) ? a.placement : Number.MAX_SAFE_INTEGER;
+              const placeB = Number.isInteger(b.placement) ? b.placement : Number.MAX_SAFE_INTEGER;
+              return placeA - placeB || String(a.country_name || '').localeCompare(String(b.country_name || ''), 'ru');
             });
+            const meta = document.createElement('p');
+            const savedAt = archive.updated_at || archive.archived_at;
+            meta.textContent = 'Заявок: ' + entries.length
+              + (savedAt && Number.isFinite(Date.parse(savedAt))
+                ? ' · Обновлено: ' + new Date(savedAt).toLocaleString('ru-RU')
+                : '');
+            card.append(header, meta);
 
             const details = document.createElement('details');
             const summary = document.createElement('summary');
-            summary.textContent = 'Все заявки (' + entries.length + ')';
-            details.append(summary);
+            summary.textContent = 'Показать записи (' + entries.length + ')';
             const entryList = document.createElement('div');
             entryList.className = 'archive-admin-entries';
             entries.forEach(entry => {
               const row = document.createElement('div');
               row.className = 'archive-admin-entry';
-              const rank = document.createElement('span');
-              rank.textContent = entry.placement ? String(entry.placement) : '—';
+              const rank = document.createElement('strong');
+              rank.textContent = Number.isInteger(entry.placement) && entry.placement > 0
+                ? String(entry.placement) + ' место'
+                : 'Место не определено';
               const copy = document.createElement('div');
               const name = document.createElement('strong');
               name.textContent = (entry.country_name || String(entry.country_code || '').toUpperCase())
@@ -948,39 +929,14 @@
               const song = document.createElement('small');
               song.textContent = entry.song_title || 'Название песни не указано';
               copy.append(name, song);
-              const media = document.createElement('div');
-              media.className = 'archive-admin-links';
-              const addEntryLink = (label, url) => {
-                if (typeof url !== 'string' || !url.trim()) return;
-                const link = document.createElement('a');
-                link.href = url;
-                link.target = '_blank';
-                link.rel = 'noopener noreferrer';
-                link.textContent = label;
-                media.append(link);
-              };
-              addEntryLink('Фото ↗', entry.performer_photo_url);
-              addEntryLink('Рекап ↗', entry.recap_url);
-              addEntryLink('Выступление ↗', entry.performance_url);
-              if (media.childElementCount) copy.append(media);
-              const state = document.createElement('span');
-              state.className = 'archive-status';
-              state.textContent = labels[entry.status] || entry.status || 'Неизвестно';
-              row.append(rank, copy, state);
+              row.append(rank, copy);
               entryList.append(row);
             });
-            if (!entries.length) {
-              const empty = document.createElement('p');
-              empty.className = 'admin-empty';
-              empty.textContent = 'В этом сезоне не было заявок.';
-              entryList.append(empty);
-            }
-            details.append(entryList);
+            details.append(summary, entryList);
             card.append(details);
             list.append(card);
           });
         };
-
         let archiveCache = [];
         const refreshArchiveList = async () => {
           status.textContent = 'Загружаем снимки…';
@@ -1003,8 +959,8 @@
           try {
             const result = await window.SpringVisionAPI.request('admin_archive_save', { seasonId: seasonSelect.value });
             const saved = result.archive || {};
-            status.textContent = 'Снимок сохранён: ' + Number(saved.entry_count || 0)
-              + ' заявок, ' + Number(saved.participant_count || 0) + ' участников. '
+            status.textContent = 'Снимок сохранён: ' + (Array.isArray(saved.entries) ? saved.entries.length : 0)
+              + ' коротких текстовых записей. '
               + (saved.is_public ? 'Он опубликован.' : 'Пока доступен только организаторам.');
             await refreshArchiveList();
           } catch (error) {
@@ -1045,17 +1001,12 @@
           try {
             const result = await window.SpringVisionAPI.request('admin_archive_list');
             const archives = result.archives || [];
-            const headers = ['Номер сезона','Название сезона','Код страны','Страна','Исполнитель','Песня','Статус заявки','Место','Баллы жюри','Баллы зрителей','Всего баллов','Порядок выступления','Фото исполнителя','Рекап','Ссылка на выступление','Логотип сезона','Запись финала','Общий рекап сезона','Трансляция'];
+            const headers = ['Номер сезона','Название сезона','Код страны','Страна','Исполнитель','Песня','Занятое место'];
             const rows = [headers];
-            const statusLabels = { approved:'Одобрена', pending:'На проверке', rejected:'Отклонена', withdrawn:'Отозвана' };
             archives.forEach(archive => (archive.entries || []).forEach(entry => {
               rows.push([
                 archive.season_number, archive.season_title, entry.country_code, entry.country_name,
-                entry.artist, entry.song_title, statusLabels[entry.status] || entry.status,
-                entry.placement ?? '', entry.jury_points ?? 0, entry.televote_points ?? 0,
-                entry.total_points ?? 0, entry.performance_order ?? '', entry.performer_photo_url || '',
-                entry.recap_url || '', entry.performance_url || '', archive.logo_url || '',
-                archive.recording_url || '', archive.combined_recap_url || '', archive.twitch_url || ''
+                entry.artist, entry.song_title, entry.placement ?? ''
               ]);
             }));
             const quote = value => '"' + String(value ?? '').replaceAll('"', '""') + '"';
@@ -1691,155 +1642,53 @@
     if (!Array.isArray(archives) || !archives.length) {
       const empty = document.createElement('div');
       empty.className = 'archive-empty';
-      empty.textContent = 'Архив пока пуст. Итоги сезона появятся здесь после завершения конкурса и публикации результатов.';
+      empty.textContent = 'Завершённые сезоны появятся здесь после публикации итогов.';
       root.append(empty);
       return;
     }
 
-    const addLink = (parent, label, url) => {
-      if (typeof url !== 'string' || !url.trim()) return;
-      const link = document.createElement('a');
-      link.href = url;
-      link.target = '_blank';
-      link.rel = 'noopener noreferrer';
-      link.textContent = label;
-      parent.append(link);
-    };
-
     archives.forEach(season => {
       const card = document.createElement('article');
       card.className = 'archive-season';
-
       const header = document.createElement('div');
       header.className = 'archive-season-header';
-
-      if (season.logo_url) {
-        const logo = document.createElement('img');
-        logo.className = 'archive-season-logo';
-        logo.src = season.logo_url;
-        logo.alt = 'Логотип ' + (season.season_title || 'сезона');
-        logo.loading = 'lazy';
-        logo.onerror = () => { logo.hidden = true; };
-        header.append(logo);
-      }
-
       const heading = document.createElement('div');
       heading.className = 'archive-season-heading';
-
       const eyebrow = document.createElement('div');
       eyebrow.className = 'eyebrow';
       eyebrow.textContent = 'SPRINGVISION · СЕЗОН №' + String(season.season_number).padStart(2, '0');
-
       const title = document.createElement('h3');
       title.textContent = season.season_title || ('Сезон №' + season.season_number);
-
-      const description = document.createElement('p');
-      const dateText = season.contest_at && Number.isFinite(Date.parse(season.contest_at))
-        ? new Date(season.contest_at).toLocaleDateString('ru-RU', { day:'numeric', month:'long', year:'numeric' })
-        : 'Дата финала не указана';
-      description.textContent = dateText + ' · ' + Number(season.participant_count || 0) + ' участников';
-
-      heading.append(eyebrow, title, description);
+      const entries = Array.isArray(season.entries) ? season.entries : [];
+      const meta = document.createElement('p');
+      meta.textContent = entries.length + ' участников';
+      heading.append(eyebrow, title, meta);
       header.append(heading);
-
-      const total = document.createElement('div');
-      total.className = 'archive-season-total';
-      const totalNumber = document.createElement('strong');
-      totalNumber.textContent = String(Number(season.participant_count || 0));
-      const totalLabel = document.createElement('span');
-      totalLabel.textContent = 'участников';
-      total.append(totalNumber, totalLabel);
-      header.append(total);
       card.append(header);
 
-      if (season.description) {
-        const note = document.createElement('p');
-        note.className = 'archive-season-description';
-        note.textContent = season.description;
-        card.append(note);
-      }
-
-      const standings = Array.isArray(season.standings) ? season.standings : [];
       const list = document.createElement('div');
       list.className = 'archive-standings';
+      entries.forEach(entry => {
+        const row = document.createElement('article');
+        row.className = 'archive-entry';
+        const rank = document.createElement('strong');
+        rank.className = 'archive-entry-rank';
+        rank.textContent = String(entry.placement || '—');
 
-      if (!standings.length) {
-        const empty = document.createElement('p');
-        empty.className = 'archive-empty';
-        empty.textContent = 'Итоговая таблица для этого сезона не сохранена.';
-        list.append(empty);
-      } else {
-        standings.forEach(entry => {
-          const row = document.createElement('article');
-          row.className = 'archive-entry';
-
-          const rank = document.createElement('div');
-          rank.className = 'archive-entry-rank';
-          rank.textContent = entry.placement ? String(entry.placement) + ' место' : '—';
-
-          const main = document.createElement('div');
-          main.className = 'archive-entry-main';
-
-          const flag = document.createElement('img');
-          flag.className = 'archive-entry-flag';
-          flag.src = 'assets/flags/heart/' + String(entry.country_code || '').toLowerCase() + '.svg';
-          flag.alt = '';
-          flag.loading = 'lazy';
-          flag.onerror = () => { flag.hidden = true; };
-          main.append(flag);
-
-          if (entry.performer_photo_url) {
-            const photo = document.createElement('img');
-            photo.className = 'archive-entry-photo';
-            photo.src = entry.performer_photo_url;
-            photo.alt = 'Фото представителя ' + (entry.country_name || '');
-            photo.loading = 'lazy';
-            photo.onerror = () => { photo.hidden = true; };
-            main.append(photo);
-          }
-
-          const copy = document.createElement('div');
-          copy.className = 'archive-entry-copy';
-          const country = document.createElement('span');
-          country.className = 'archive-entry-country';
-          country.textContent = entry.country_name || String(entry.country_code || '').toUpperCase();
-          const artist = document.createElement('strong');
-          artist.textContent = entry.artist || 'Исполнитель не указан';
-          const song = document.createElement('small');
-          song.textContent = entry.song_title || 'Название песни не указано';
-          copy.append(country, artist, song);
-          main.append(copy);
-
-          const points = document.createElement('div');
-          points.className = 'archive-entry-points';
-          const pointsTotal = document.createElement('strong');
-          pointsTotal.textContent = String(Number(entry.total_points || 0));
-          const pointsLabel = document.createElement('small');
-          pointsLabel.textContent = 'баллов';
-          const split = document.createElement('small');
-          split.textContent = 'Жюри ' + Number(entry.jury_points || 0) + ' · зрители ' + Number(entry.televote_points || 0);
-          points.append(pointsTotal, pointsLabel, split);
-
-          row.append(rank, main, points);
-
-          const actions = document.createElement('div');
-          actions.className = 'archive-entry-actions';
-          addLink(actions, 'Песня / выступление ↗', entry.performance_url);
-          addLink(actions, '30-секундный рекап ↗', entry.recap_url);
-          if (actions.childElementCount) row.append(actions);
-
-          list.append(row);
-        });
-      }
+        const copy = document.createElement('div');
+        copy.className = 'archive-entry-copy';
+        const country = document.createElement('span');
+        country.className = 'archive-entry-country';
+        country.textContent = entry.country_name || String(entry.country_code || '').toUpperCase();
+        const artist = document.createElement('strong');
+        artist.textContent = entry.artist || 'Исполнитель не указан';
+        const song = document.createElement('small');
+        song.textContent = entry.song_title || 'Название песни не указано';
+        copy.append(country, artist, song);
+        row.append(rank, copy);
+        list.append(row);
+      });
       card.append(list);
-
-      const media = document.createElement('div');
-      media.className = 'archive-season-media';
-      addLink(media, 'Общий рекап сезона ↗', season.combined_recap_url);
-      addLink(media, 'Запись финала ↗', season.recording_url);
-      addLink(media, 'Трансляция на Twitch ↗', season.twitch_url);
-      if (media.childElementCount) card.append(media);
-
       root.append(card);
     });
   };
