@@ -1001,11 +1001,11 @@
           try {
             const result = await window.SpringVisionAPI.request('admin_archive_list');
             const archives = result.archives || [];
-            const headers = ['Номер сезона','Название сезона','Код страны','Страна','Исполнитель','Песня','Занятое место'];
+            const headers = ['Номер сезона','Название сезона','Страна','Исполнитель','Песня','Занятое место'];
             const rows = [headers];
             archives.forEach(archive => (archive.entries || []).forEach(entry => {
               rows.push([
-                archive.season_number, archive.season_title, entry.country_code, entry.country_name,
+                archive.season_number, archive.season_title, entry.country_name,
                 entry.artist, entry.song_title, entry.placement ?? ''
               ]);
             }));
