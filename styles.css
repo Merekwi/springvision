@@ -838,3 +838,23 @@ html[data-theme="dark"] .archive-season,html[data-theme="dark"] .archive-admin-s
 .archive-admin-links{display:flex;flex-wrap:wrap;gap:.45rem .8rem;margin-top:.4rem}
 .archive-admin-links a{font-size:.76rem;color:var(--text-2);text-decoration:underline;text-underline-offset:3px}
 .archive-admin-entry>div{min-width:0}
+
+.admin-performance-link{
+  display:inline-flex;
+  align-items:center;
+  gap:.35rem;
+  width:fit-content;
+  max-width:100%;
+  margin:.25rem 0 .65rem;
+  padding:.55rem .8rem;
+  border:1px solid var(--line-strong);
+  border-radius:.7rem;
+  background:var(--surface-feature);
+  color:var(--text);
+  font-size:.86rem;
+  font-weight:700;
+  line-height:1.35;
+  overflow-wrap:anywhere;
+  text-decoration:none;
+}
+.admin-performance-link:hover{filter:brightness(1.04);text-decoration:underline;text-underline-offset:3px}
