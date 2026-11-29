@@ -1,13 +1,14 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 180" role="img" aria-labelledby="title">
 <title id="title">SpringVision</title>
 <defs>
- <linearGradient id="heart" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ff7da9"/><stop offset=".48" stop-color="#e75c9f"/><stop offset=".72" stop-color="#9874d9"/><stop offset="1" stop-color="#6556b8"/></linearGradient>
- <filter id="shadow" x="-20%" y="-30%" width="140%" height="170%"><feGaussianBlur in="SourceAlpha" stdDeviation="3" result="blur"/><feOffset dy="4"/><feComponentTransfer><feFuncA type="linear" slope=".22"/></feComponentTransfer><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+ <linearGradient id="heart" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#e78aa8"/><stop offset=".48" stop-color="#c66d9c"/><stop offset=".76" stop-color="#9982c5"/><stop offset="1" stop-color="#796eae"/></linearGradient>
+ <linearGradient id="shine" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ffe4e9" stop-opacity=".85"/><stop offset="1" stop-color="#ffe4e9" stop-opacity="0"/></linearGradient>
 </defs>
-<g filter="url(#shadow)" fill="#fff" stroke="#d9d4d2" stroke-width="1.2" paint-order="stroke">
- <text x="18" y="130" font-family="Brush Script MT, Segoe Script, cursive" font-size="126" font-style="italic" font-weight="700" letter-spacing="-7">Spring</text>
- <text x="482" y="130" font-family="Brush Script MT, Segoe Script, cursive" font-size="126" font-style="italic" font-weight="700" letter-spacing="-7">Vision</text>
+<g fill="#304a37" font-family="Georgia, 'Times New Roman', serif" font-style="italic" font-weight="700">
+ <text x="13" y="126" font-size="108" letter-spacing="-5">Spring</text>
+ <text x="467" y="126" font-size="108" letter-spacing="-5">Vision</text>
 </g>
-<path d="M390 53 C390 17 439 8 458 44 C478 7 529 18 529 56 C529 94 458 145 458 145 C458 145 390 94 390 53Z" fill="url(#heart)" stroke="#fff" stroke-width="9" stroke-linejoin="round"/>
-<path d="M397 65 C416 51 437 43 461 38 C482 34 500 37 516 48 C495 47 476 54 458 65 C438 77 420 89 404 100 C398 89 395 77 397 65Z" fill="#ff9ab8" opacity=".65"/>
+<path d="M354 61 C354 35 383 24 402 47 C421 22 452 35 452 62 C452 91 403 128 403 128 C403 128 354 92 354 61Z" fill="url(#heart)" stroke="#f1eee5" stroke-width="5.5" stroke-linejoin="round"/>
+<path d="M360 65 C365 49 379 43 393 48 C381 51 372 62 369 77 C366 91 375 105 384 113 C370 101 358 83 360 65Z" fill="url(#shine)"/>
+<path d="M395 40 C405 32 419 34 427 43" fill="none" stroke="#fff1ed" stroke-width="3" stroke-linecap="round" opacity=".8"/>
 </svg>
