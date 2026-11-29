@@ -16,11 +16,11 @@
       if (icon) icon.textContent = dark ? '☀' : '☾';
       if (label) label.textContent = dark ? 'Весенняя тема' : 'Тёмная тема';
     }
-    if (themeColorMeta) themeColorMeta.setAttribute('content', dark ? '#18251f' : '#a8c5aa');
+    if (themeColorMeta) themeColorMeta.setAttribute('content', dark ? '#18241e' : '#bacdb8');
     const telegramApp = window.Telegram?.WebApp;
     try {
-      telegramApp?.setHeaderColor?.(dark ? '#18251f' : '#a8c5aa');
-      telegramApp?.setBackgroundColor?.(dark ? '#18251f' : '#a8c5aa');
+      telegramApp?.setHeaderColor?.(dark ? '#18241e' : '#bacdb8');
+      telegramApp?.setBackgroundColor?.(dark ? '#18241e' : '#bacdb8');
     } catch (_) {}
     if (persist) {
       try { localStorage.setItem('springvision-theme', dark ? 'dark' : 'spring'); } catch (_) {}
