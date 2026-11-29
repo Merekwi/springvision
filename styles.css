@@ -858,3 +858,11 @@ html[data-theme="dark"] .archive-season,html[data-theme="dark"] .archive-admin-s
   text-decoration:none;
 }
 .admin-performance-link:hover{filter:brightness(1.04);text-decoration:underline;text-underline-offset:3px}
+
+/* Compact text-only archive rows */
+.archive-entry{grid-template-columns:3rem minmax(0,1fr)}
+.archive-admin-entry{grid-template-columns:minmax(5rem,.3fr) minmax(0,1fr)}
+@media(max-width:560px){
+  .archive-entry{grid-template-columns:2.5rem minmax(0,1fr)}
+  .archive-admin-entry{grid-template-columns:minmax(4.5rem,.32fr) minmax(0,1fr)}
+}
