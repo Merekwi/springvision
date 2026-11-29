@@ -3,9 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#a8c5aa">
-  <meta name="description" content="SpringVision — музыкальный конкурс в Telegram.">
-  <title>SpringVision — музыкальный конкурс</title>
+  <meta name="theme-color" content="#bacdb8">
+  <meta name="description" content="SpringVision — музыкальный конкурс, где страны говорят языком музыки. Слушай, открывай новые песни и поддерживай участников.">
+  <title>SpringVision — музыка объединяет</title>\n  <link rel="icon" type="image/svg+xml" href="assets/brand/springvision-mark.svg">
   <script>
     try {
       if (localStorage.getItem('springvision-theme') === 'dark') {
@@ -14,7 +14,7 @@
       }
     } catch (_) {}
   </script>
-  <link rel="stylesheet" href="styles.css?v=20261129-archive-compact-2">
+  <link rel="stylesheet" href="styles.css?v=20261129-identity-1">
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
   <script src="config.js?v=20261024-6"></script>
@@ -24,7 +24,7 @@
 <body>
   <div class="app-shell">
     <header class="topbar">
-      <a class="brand" href="#home" aria-label="SpringVision — главная"><img class="brand-logo" src="assets/brand/springvision-logo.svg" alt=""><span>SpringVision<small>МУЗЫКА БЕЗ ГРАНИЦ</small></span></a>
+      <a class="brand" href="#home" aria-label="SpringVision — главная"><img class="brand-logo brand-logo-light" src="assets/brand/springvision-logo.svg" alt=""><img class="brand-logo brand-logo-dark" src="assets/brand/springvision-logo-dark.svg" alt=""><span>SpringVision<small>МУЗЫКА БЕЗ ГРАНИЦ</small></span></a>
       <button class="menu-toggle" id="menuToggle" aria-label="Открыть меню">☰</button>
       <nav id="mainNav" aria-label="Главная навигация">
         <a href="#season">Сезон</a><a href="#recaps">Рекапы</a><a href="#archive">Архив</a><a href="#rules">Правила</a>
@@ -38,12 +38,12 @@
       <section class="hero" id="home">
         <div class="hero-copy">
           <div class="eyebrow"><span class="live-dot"></span> МУЗЫКАЛЬНЫЙ КОНКУРС</div>
-          <h1>Покажи, какую музыку<br><span>выбирает твоя страна.</span></h1>
-          <p>Отправь заявку от имени страны, смотри выступления и поддерживай участников до финала.</p>
+          <h1>У каждой страны есть<br><span>свой музыкальный голос.</span></h1>
+          <p>Открой новые песни, представь свою страну и поддержи участников на пути к финалу.</p>
           <div class="hero-actions"><a class="button" href="#season">К сезону <span>↗</span></a><a class="text-link" href="#recaps">Смотреть выступления ↓</a></div>
           <div class="hero-stats"><div><strong id="countryCount">156</strong><span>стран в списке</span></div><div><strong>12 баллов</strong><span>максимальная оценка</span></div><div><strong>30 секунд</strong><span>длина рекапа</span></div></div>
         </div>
-        <div class="hero-art" aria-label="Декоративная сцена музыкального конкурса"><div class="orbit orbit-one"></div><div class="orbit orbit-two"></div><div class="star star-a">✦</div><div class="star star-b">✧</div><div class="stage-card"><div class="stage-label">SPRINGVISION</div><div class="stage-heart">♡</div><div class="stage-wave"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="stage-caption">YOUR STAGE. YOUR SONG.</div></div><div class="floating-chip chip-top">♪ <span>Новые песни</span></div><div class="floating-chip chip-bottom">✦ <span>Поддержи участников</span></div></div>
+        <div class="hero-art" aria-label="Декоративная сцена музыкального конкурса"><div class="orbit orbit-one"></div><div class="orbit orbit-two"></div><div class="star star-a">✦</div><div class="star star-b">✧</div><div class="stage-card"><div class="stage-label">SPRINGVISION</div><div class="stage-heart">♡</div><div class="stage-wave"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="stage-caption">ONE WORLD. MANY SONGS.</div></div><div class="floating-chip chip-top">♪ <span>Новые песни</span></div><div class="floating-chip chip-bottom">✦ <span>Поддержи участников</span></div></div>
       </section>
 
       <section class="section season-section" id="season">
