@@ -403,6 +403,8 @@ Deno.serve(async (request) => {
       entity_type: "submission", entity_id: ticket.submission_id,
       details: { season_id: ticket.season_id, user_id: ticket.user_id, recap_replaced: Boolean(newRecapPath) }
     });
+    try { await saveSpringVisionArchiveSnapshot(db, ticket.season_id); }
+    catch (archiveError) { console.error("Submission correction saved, but archive snapshot refresh failed:", ticket.submission_id, archiveError); }
     return json({ ok: true, message: "Заявка обновлена и отправлена на повторную модерацию. Персональная ссылка больше не действует." });
   }
 
