@@ -248,6 +248,21 @@
       const applicantName = applicant.display_name || 'Пользователь Telegram';
       const applicantHandle = applicant.telegram_username ? `@${applicant.telegram_username}` : 'username не указан';
       applicantInfo.textContent = `Заявитель: ${applicantName} · ${applicantHandle}${applicant.telegram_id ? ` · ID: ${applicant.telegram_id}` : ''}`;
+      let performanceLink = null;
+      if (typeof row.performance_url === 'string' && row.performance_url.trim()) {
+        try {
+          const url = new URL(row.performance_url);
+          if (url.protocol === 'https:' || url.protocol === 'http:') {
+            performanceLink = document.createElement('a');
+            performanceLink.className = 'admin-performance-link';
+            performanceLink.href = url.href;
+            performanceLink.target = '_blank';
+            performanceLink.rel = 'noopener noreferrer';
+            performanceLink.textContent = 'Открыть клип / выступление на YouTube ↗';
+            performanceLink.setAttribute('aria-label', 'Открыть ссылку на клип или выступление в новой вкладке');
+          }
+        } catch (_) {}
+      }
       const status = document.createElement('span');
       status.className = 'admin-submission-status';
       status.textContent = ({pending:'На рассмотрении',approved:'Одобрена',rejected:'Отклонена',withdrawn:'Отозвана'})[row.status] || row.status;
@@ -354,7 +369,15 @@
       }
       card.append(title);
       if (portrait) card.append(portrait);
-      card.append(applicantInfo,status,comment,feedback,actions);
+      card.append(applicantInfo);
+      if (performanceLink) card.append(performanceLink);
+      else {
+        const noLink = document.createElement('p');
+        noLink.className = 'admin-applicant';
+        noLink.textContent = 'Ссылка на клип / выступление не указана.';
+        card.append(noLink);
+      }
+      card.append(status,comment,feedback,actions);
       list.append(card);
     });
   };
