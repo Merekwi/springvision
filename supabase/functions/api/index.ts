@@ -245,7 +245,6 @@ async function saveSpringVisionArchiveSnapshot(db: any, seasonId: string) {
 
   // One short text-only record for each application. No URLs, file paths, photos, scores or user data.
   const entries = submissions.map((row: any) => ({
-    country_code: row.country_code,
     country_name: countryName(row),
     artist: String(row.artist || ""),
     song_title: String(row.song_title || ""),
