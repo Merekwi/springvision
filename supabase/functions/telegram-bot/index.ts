@@ -142,12 +142,12 @@ Deno.serve(async (request: Request) => {
 
   try {
     const chatId = Number(message.chat.id);
-    const command = String(message.text || "").trim().split(/\\s+/)[0].split("@")[0].toLowerCase();
+    const command = String(message.text || "").trim().split(/\s+/)[0].split("@")[0].toLowerCase();
     if (command === "/start") {
       const ownerId = Number(Deno.env.get("SPRINGVISION_OWNER_TELEGRAM_ID") || 0);
       if (ownerId && chatId === ownerId) {
         await sendDirect(token, chatId,
-          "✅ SpringVision подключён. Я буду присылать вам в личные сообщения таблицу позора по жюри каждые 5 часов, пока открыто голосование.\\n\\nОтчёты начнут приходить после запуска фоновой проверки.");
+          "✅ SpringVision подключён. Я буду присылать вам в личные сообщения таблицу позора по жюри каждые 5 часов, пока открыто голосование.\n\nОтчёты начнут приходить после запуска фоновой проверки.");
       } else {
         await sendReply(token, chatId, Number(message.message_id));
       }
