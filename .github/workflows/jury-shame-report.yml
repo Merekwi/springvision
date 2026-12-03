@@ -12,32 +12,43 @@ on:
 
 permissions:
   contents: read
+  id-token: write
 
 jobs:
   report:
     runs-on: ubuntu-latest
     steps:
+      - name: Obtain GitHub Actions identity token
+        id: oidc
+        env:
+          ACTIONS_ID_TOKEN_REQUEST_URL: ${{ env.ACTIONS_ID_TOKEN_REQUEST_URL }}
+          ACTIONS_ID_TOKEN_REQUEST_TOKEN: ${{ env.ACTIONS_ID_TOKEN_REQUEST_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          token_json="$(curl --fail --silent --show-error \
+            -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=springvision-cron")"
+          token="$(jq -r '.value // empty' <<< "$token_json")"
+          test -n "$token"
+          echo "::add-mask::$token"
+          echo "token=$token" >> "$GITHUB_OUTPUT"
+
       - name: Send private jury shame report
         env:
           SUPABASE_URL: https://dgdjddkaixjlscyqkpwz.supabase.co
           SUPABASE_ANON_KEY: sb_publishable_8e6xqrd2MvKZ4hhTOhg09A_k4QxgSzN
-          SPRINGVISION_CRON_SECRET: ${{ secrets.SPRINGVISION_CRON_SECRET }}
+          GITHUB_OIDC_TOKEN: ${{ steps.oidc.outputs.token }}
         shell: bash
         run: |
           set -euo pipefail
-          test -n "$SUPABASE_URL"
-          test -n "$SUPABASE_ANON_KEY"
-          if [[ -z "${SPRINGVISION_CRON_SECRET:-}" ]]; then
-            echo "::error::SPRINGVISION_CRON_SECRET is not configured in GitHub Actions."
-            exit 1
-          fi
           response_file="$(mktemp)"
           trap 'rm -f "$response_file"' EXIT
           http_status="$(curl --silent --show-error --output "$response_file" --write-out "%{http_code}" \
             -X POST "$SUPABASE_URL/functions/v1/api" \
             -H "apikey: $SUPABASE_ANON_KEY" \
+            -H "Authorization: Bearer $GITHUB_OIDC_TOKEN" \
             -H "Content-Type: application/json" \
-            -H "x-cron-secret: $SPRINGVISION_CRON_SECRET" \
             --data '{"action":"cron_jury_shame_report"}')"
           if [[ ! "$http_status" =~ ^2[0-9][0-9]$ ]]; then
             echo "::error::SpringVision jury shame report failed with HTTP $http_status."
