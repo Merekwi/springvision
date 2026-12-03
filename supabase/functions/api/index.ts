@@ -137,7 +137,89 @@ async function sendTelegram(botToken: string, telegramId: number, text: string) 
 }
 
 
-async function runJuryCron(db: any, botToken: string) {
+
+async function sendOwnerJuryReport(db: any, botToken: string, ownerTelegramId: number) {
+  const active = await db.from("seasons")
+    .select("id,title,season_number,jury_deadline")
+    .eq("status", "jury_voting").eq("jury_voting_open", true);
+  if (active.error) throw new Error("Не удалось получить сезоны для таблицы позора: " + active.error.message);
+  let sent = 0, skipped = 0, failed = 0;
+  for (const season of active.data || []) {
+    const [juryResult, votesResult, submissionsResult] = await Promise.all([
+      db.from("season_jury").select("user_id,submission_id")
+        .eq("season_id", season.id).is("revoked_at", null),
+      db.from("jury_votes").select("juror_id").eq("season_id", season.id),
+      db.from("submissions").select("id,user_id,country_code,countries(name)")
+        .eq("season_id", season.id).eq("status", "approved")
+    ]);
+    if (juryResult.error || votesResult.error || submissionsResult.error) {
+      throw new Error("Не удалось собрать таблицу позора для сезона " + season.title);
+    }
+    const jurors = juryResult.data || [];
+    if (!jurors.length) continue;
+    const voted = new Set((votesResult.data || []).map((row: any) => String(row.juror_id)));
+    const pending = jurors.filter((row: any) => !voted.has(String(row.user_id)));
+    const stateResult = await db.from("springvision_jury_report_state")
+      .select("last_sent_at,completed_notified_at").eq("season_id", season.id).maybeSingle();
+    if (stateResult.error) throw new Error("Не удалось прочитать состояние отчёта: " + stateResult.error.message);
+    const state = stateResult.data || {};
+    const profilesResult = await db.from("profiles").select("id,display_name,telegram_username")
+      .in("id", jurors.map((row: any) => row.user_id));
+    if (profilesResult.error) throw new Error("Не удалось получить имена жюри.");
+    const profiles = new Map((profilesResult.data || []).map((row: any) => [String(row.id), row]));
+    const submissions = submissionsResult.data || [];
+    const submissionById = new Map(submissions.map((row: any) => [String(row.id), row]));
+    const submissionByUser = new Map(submissions.map((row: any) => [String(row.user_id), row]));
+
+    if (!pending.length) {
+      if (state.completed_notified_at) continue;
+      const message = `🏁 SPRINGVISION · ${season.title}\\n\\nВсе представители жюри проголосовали. Таблица позора закрыта.\\n\\nВсего жюри: ${jurors.length}/${jurors.length}.`;
+      try {
+        await sendTelegram(botToken, ownerTelegramId, message);
+        await db.from("springvision_jury_report_state").upsert({
+          season_id: season.id, last_sent_at: new Date().toISOString(),
+          completed_notified_at: new Date().toISOString(), updated_at: new Date().toISOString()
+        }, { onConflict: "season_id" });
+        sent++;
+      } catch (error) {
+        console.error("Could not send completed jury report:", season.id, error);
+        failed++;
+      }
+      continue;
+    }
+
+    const lastSent = state.last_sent_at ? Date.parse(state.last_sent_at) : 0;
+    if (Date.now() - lastSent < 5 * 60 * 60 * 1000) { skipped++; continue; }
+    const lines = pending.map((juror: any, index: number) => {
+      const submission = (juror.submission_id && submissionById.get(String(juror.submission_id))) ||
+        submissionByUser.get(String(juror.user_id));
+      const relation = submission?.countries;
+      const country = (Array.isArray(relation) ? relation[0]?.name : relation?.name) ||
+        submission?.country_code || "Страна не указана";
+      const profile: any = profiles.get(String(juror.user_id));
+      const name = profile?.display_name || (profile?.telegram_username ? "@" + profile.telegram_username : "Представитель");
+      return `${index + 1}. ${country} — ${name}`;
+    });
+    const deadline = season.jury_deadline
+      ? new Date(season.jury_deadline).toLocaleString("ru-RU", { timeZone: "Europe/Moscow" })
+      : "не установлен";
+    const message = `🚨 SPRINGVISION · ТАБЛИЦА ПОЗОРА\\nСезон: ${season.title}\\n\\n${lines.join("\\n")}\\n\\nНе проголосовали: ${pending.length} из ${jurors.length}\\nДедлайн: ${deadline}\\n\\nСледующая проверка — через 5 часов.`;
+    try {
+      await sendTelegram(botToken, ownerTelegramId, message);
+      await db.from("springvision_jury_report_state").upsert({
+        season_id: season.id, last_sent_at: new Date().toISOString(),
+        updated_at: new Date().toISOString()
+      }, { onConflict: "season_id" });
+      sent++;
+    } catch (error) {
+      console.error("Could not send jury shame report:", season.id, error);
+      failed++;
+    }
+  }
+  return { juryReportsSent: sent, juryReportsSkipped: skipped, juryReportsFailed: failed };
+}
+
+async function runJuryCron(db: any, botToken: string, ownerTelegramId: number) {
   const disqualifiedCorrections = await disqualifyExpiredSubmissionEdits(db, botToken);
   const now = Date.now();
   const seasonsResult = await db.from("seasons").select("id,title,jury_deadline").eq("status","jury_voting").eq("jury_voting_open",true);
@@ -182,7 +264,8 @@ async function runJuryCron(db: any, botToken: string) {
       closedSeasons++;
     }
   }
-  return json({ok:true,remindersSent,remindersFailed,randomBallots,closedSeasons,disqualifiedCorrections});
+  const juryReport = await sendOwnerJuryReport(db, botToken, ownerTelegramId);
+  return json({ok:true,remindersSent,remindersFailed,randomBallots,closedSeasons,disqualifiedCorrections,...juryReport});
 }
 
 
@@ -526,7 +609,7 @@ Deno.serve(async (request) => {
     const cronSecret = Deno.env.get("SPRINGVISION_CRON_SECRET") || "";
     const supplied = request.headers.get("x-cron-secret") || "";
     if (!cronSecret || !supplied || !equalHex(supplied, cronSecret)) return json({ error: "Unauthorized cron request." }, 401);
-    try { return await runJuryCron(db, botToken); }
+    try { return await runJuryCron(db, botToken, Number(ownerIdRaw)); }
     catch (error) { return json({ error: error instanceof Error ? error.message : "Ошибка фоновой задачи." }, 500); }
   }
 
