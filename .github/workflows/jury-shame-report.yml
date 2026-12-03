@@ -1,0 +1,47 @@
+name: SpringVision private jury shame report
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - .github/workflows/jury-shame-report.yml
+  schedule:
+    - cron: "0 */5 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Send private jury shame report
+        env:
+          SUPABASE_URL: https://dgdjddkaixjlscyqkpwz.supabase.co
+          SUPABASE_ANON_KEY: sb_publishable_8e6xqrd2MvKZ4hhTOhg09A_k4QxgSzN
+          SPRINGVISION_CRON_SECRET: ${{ secrets.SPRINGVISION_CRON_SECRET }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$SUPABASE_URL"
+          test -n "$SUPABASE_ANON_KEY"
+          if [[ -z "${SPRINGVISION_CRON_SECRET:-}" ]]; then
+            echo "::error::SPRINGVISION_CRON_SECRET is not configured in GitHub Actions."
+            exit 1
+          fi
+          response_file="$(mktemp)"
+          trap 'rm -f "$response_file"' EXIT
+          http_status="$(curl --silent --show-error --output "$response_file" --write-out "%{http_code}" \
+            -X POST "$SUPABASE_URL/functions/v1/api" \
+            -H "apikey: $SUPABASE_ANON_KEY" \
+            -H "Content-Type: application/json" \
+            -H "x-cron-secret: $SPRINGVISION_CRON_SECRET" \
+            --data '{"action":"cron_jury_shame_report"}')"
+          if [[ ! "$http_status" =~ ^2[0-9][0-9]$ ]]; then
+            echo "::error::SpringVision jury shame report failed with HTTP $http_status."
+            cat "$response_file"
+            exit 1
+          fi
+          cat "$response_file"
