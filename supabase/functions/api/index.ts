@@ -138,6 +138,43 @@ async function sendTelegram(botToken: string, telegramId: number, text: string) 
 
 
 
+
+async function verifyGitHubActionsOidc(token: string) {
+  const parts = token.split(".");
+  if (parts.length !== 3) throw new Error("Недействительный GitHub Actions OIDC token.");
+  const decode = (value: string) => {
+    const normalized = value.replace(/-/g, "+").replace(/_/g, "/");
+    const binary = atob(normalized.padEnd(Math.ceil(normalized.length / 4) * 4, "="));
+    return new Uint8Array([...binary].map((char) => char.charCodeAt(0)));
+  };
+  const header = JSON.parse(new TextDecoder().decode(decode(parts[0])));
+  const claims = JSON.parse(new TextDecoder().decode(decode(parts[1])));
+  if (header.alg !== "RS256" || typeof header.kid !== "string") throw new Error("Недопустимый алгоритм GitHub OIDC.");
+  if (claims.iss !== "https://token.actions.githubusercontent.com" ||
+      !(claims.aud === "springvision-cron" || (Array.isArray(claims.aud) && claims.aud.includes("springvision-cron"))) ||
+      claims.repository !== "Merekwi/springvision" ||
+      claims.ref !== "refs/heads/main" ||
+      claims.workflow_ref !== "Merekwi/springvision/.github/workflows/jury-shame-report.yml@refs/heads/main" ||
+      Number(claims.exp) < Date.now() / 1000 ||
+      Number(claims.iat) > Date.now() / 1000 + 60) {
+    throw new Error("GitHub Actions OIDC token не соответствует разрешённому workflow.");
+  }
+  const keysResponse = await fetch("https://token.actions.githubusercontent.com/.well-known/jwks");
+  if (!keysResponse.ok) throw new Error("Не удалось получить ключи проверки GitHub OIDC.");
+  const jwks = await keysResponse.json();
+  const jwk = (jwks.keys || []).find((key: any) => key.kid === header.kid);
+  if (!jwk) throw new Error("Ключ GitHub OIDC не найден.");
+  const publicKey = await crypto.subtle.importKey(
+    "jwk", jwk, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["verify"]
+  );
+  const valid = await crypto.subtle.verify(
+    "RSASSA-PKCS1-v1_5", publicKey, decode(parts[2]),
+    new TextEncoder().encode(parts[0] + "." + parts[1])
+  );
+  if (!valid) throw new Error("Подпись GitHub OIDC token недействительна.");
+  return true;
+}
+
 async function sendOwnerJuryReport(db: any, botToken: string, ownerTelegramId: number) {
   const active = await db.from("seasons")
     .select("id,title,season_number,jury_deadline")
@@ -613,14 +650,16 @@ Deno.serve(async (request) => {
   }
 
   if (action === "cron_jury_shame_report") {
-    const cronSecret = Deno.env.get("SPRINGVISION_CRON_SECRET") || "";
-    const supplied = request.headers.get("x-cron-secret") || "";
-    if (!cronSecret || !supplied || !equalHex(supplied, cronSecret)) return json({ error: "Unauthorized cron request." }, 401);
+    const authorization = request.headers.get("authorization") || "";
+    const token = authorization.startsWith("Bearer ") ? authorization.slice(7) : "";
     try {
+      if (!token) throw new Error("Missing GitHub Actions OIDC token.");
+      await verifyGitHubActionsOidc(token);
       const result = await sendOwnerJuryReport(db, botToken, Number(ownerIdRaw));
       return json({ ok: true, ...result });
     } catch (error) {
-      return json({ error: error instanceof Error ? error.message : "Ошибка таблицы позора." }, 500);
+      console.error("Private jury report authorization or delivery failed:", error);
+      return json({ error: error instanceof Error ? error.message : "Ошибка таблицы позора." }, 401);
     }
   }
 
