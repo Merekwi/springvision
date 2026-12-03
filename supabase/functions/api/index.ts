@@ -173,7 +173,7 @@ async function sendOwnerJuryReport(db: any, botToken: string, ownerTelegramId: n
 
     if (!pending.length) {
       if (state.completed_notified_at) continue;
-      const message = `🏁 SPRINGVISION · ${season.title}\\n\\nВсе представители жюри проголосовали. Таблица позора закрыта.\\n\\nВсего жюри: ${jurors.length}/${jurors.length}.`;
+      const message = `🏁 SPRINGVISION · ${season.title}\n\nВсе представители жюри проголосовали. Таблица позора закрыта.\n\nВсего жюри: ${jurors.length}/${jurors.length}.`;
       try {
         await sendTelegram(botToken, ownerTelegramId, message);
         await db.from("springvision_jury_report_state").upsert({
@@ -203,7 +203,7 @@ async function sendOwnerJuryReport(db: any, botToken: string, ownerTelegramId: n
     const deadline = season.jury_deadline
       ? new Date(season.jury_deadline).toLocaleString("ru-RU", { timeZone: "Europe/Moscow" })
       : "не установлен";
-    const message = `🚨 SPRINGVISION · ТАБЛИЦА ПОЗОРА\\nСезон: ${season.title}\\n\\n${lines.join("\\n")}\\n\\nНе проголосовали: ${pending.length} из ${jurors.length}\\nДедлайн: ${deadline}\\n\\nСледующая проверка — через 5 часов.`;
+    const message = `🚨 SPRINGVISION · ТАБЛИЦА ПОЗОРА\nСезон: ${season.title}\n\n${lines.join("\n")}\n\nНе проголосовали: ${pending.length} из ${jurors.length}\nДедлайн: ${deadline}\n\nСледующая проверка — через 5 часов.`;
     try {
       await sendTelegram(botToken, ownerTelegramId, message);
       await db.from("springvision_jury_report_state").upsert({
