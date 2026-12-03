@@ -85,6 +85,17 @@ async function sendReply(token: string, chatId: number, messageId: number) {
   }
 }
 
+async function sendDirect(token: string, chatId: number, text: string) {
+  const sent = await telegramCall(token, "sendMessage", {
+    chat_id: chatId, text, disable_web_page_preview: true,
+  });
+  if (!sent.ok) {
+    const error = new Error(String(sent.description || "Telegram sendMessage failed"));
+    (error as any).telegramStatus = Number(sent.httpStatus || 500);
+    throw error;
+  }
+}
+
 Deno.serve(async (request: Request) => {
   const token = Deno.env.get("TELEGRAM_BOT_TOKEN");
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
@@ -130,7 +141,19 @@ Deno.serve(async (request: Request) => {
   }
 
   try {
-    await sendReply(token, Number(message.chat.id), Number(message.message_id));
+    const chatId = Number(message.chat.id);
+    const command = String(message.text || "").trim().split(/\\s+/)[0].split("@")[0].toLowerCase();
+    if (command === "/start") {
+      const ownerId = Number(Deno.env.get("SPRINGVISION_OWNER_TELEGRAM_ID") || 0);
+      if (ownerId && chatId === ownerId) {
+        await sendDirect(token, chatId,
+          "✅ SpringVision подключён. Я буду присылать вам в личные сообщения таблицу позора по жюри каждые 5 часов, пока открыто голосование.\\n\\nОтчёты начнут приходить после запуска фоновой проверки.");
+      } else {
+        await sendReply(token, chatId, Number(message.message_id));
+      }
+    } else {
+      await sendReply(token, chatId, Number(message.message_id));
+    }
     if (updateId % 100 === 0) {
       await db.from("telegram_bot_updates").delete()
         .lt("received_at", new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString());
