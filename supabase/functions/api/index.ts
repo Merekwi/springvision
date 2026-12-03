@@ -264,8 +264,7 @@ async function runJuryCron(db: any, botToken: string, ownerTelegramId: number) {
       closedSeasons++;
     }
   }
-  const juryReport = await sendOwnerJuryReport(db, botToken, ownerTelegramId);
-  return json({ok:true,remindersSent,remindersFailed,randomBallots,closedSeasons,disqualifiedCorrections,...juryReport});
+  return json({ok:true,remindersSent,remindersFailed,randomBallots,closedSeasons,disqualifiedCorrections});
 }
 
 
@@ -611,6 +610,18 @@ Deno.serve(async (request) => {
     if (!cronSecret || !supplied || !equalHex(supplied, cronSecret)) return json({ error: "Unauthorized cron request." }, 401);
     try { return await runJuryCron(db, botToken, Number(ownerIdRaw)); }
     catch (error) { return json({ error: error instanceof Error ? error.message : "Ошибка фоновой задачи." }, 500); }
+  }
+
+  if (action === "cron_jury_shame_report") {
+    const cronSecret = Deno.env.get("SPRINGVISION_CRON_SECRET") || "";
+    const supplied = request.headers.get("x-cron-secret") || "";
+    if (!cronSecret || !supplied || !equalHex(supplied, cronSecret)) return json({ error: "Unauthorized cron request." }, 401);
+    try {
+      const result = await sendOwnerJuryReport(db, botToken, Number(ownerIdRaw));
+      return json({ ok: true, ...result });
+    } catch (error) {
+      return json({ error: error instanceof Error ? error.message : "Ошибка таблицы позора." }, 500);
+    }
   }
 
   const initData = String(request.headers.get("x-telegram-init-data") || body.initData || "");
