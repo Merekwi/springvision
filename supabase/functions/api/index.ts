@@ -234,8 +234,9 @@ async function sendOwnerJuryReport(db: any, botToken: string, ownerTelegramId: n
       const country = (Array.isArray(relation) ? relation[0]?.name : relation?.name) ||
         submission?.country_code || "Страна не указана";
       const profile: any = profiles.get(String(juror.user_id));
-      const name = profile?.display_name || (profile?.telegram_username ? "@" + profile.telegram_username : "Представитель");
-      return `${index + 1}. ${country} — ${name}`;
+      const username = String(profile?.telegram_username || "").trim().replace(/^@+/, "");
+      const handle = username ? "@" + username : "username не указан";
+      return `${index + 1}. ${country} — ${handle}`;
     });
     const deadline = season.jury_deadline
       ? new Date(season.jury_deadline).toLocaleString("ru-RU", { timeZone: "Europe/Moscow" })
