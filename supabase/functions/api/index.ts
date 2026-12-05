@@ -1021,10 +1021,14 @@ ${link}
         if (settings.voting_open || settings.stage === "completed" || Number(settings.current_round) > 0) {
           throw new Error("После запуска телеголосования модерация закрыта.");
         }
+        const current = await db.from("ubm_entries").select("id,entry_type,status").eq("id", entryId).maybeSingle();
+        if (current.error || !current.data) throw new Error("Заявка не найдена.");
+        if (current.data.status !== "pending") throw new Error("Заявка уже обработана.");
+        const nextStatus = decision === "approved" && current.data.entry_type === "delegation" ? "finalist" : decision;
         const updated = await db.from("ubm_entries").update({
-          status: decision, moderation_comment: comment || null,
+          status: nextStatus, moderation_comment: comment || null,
           reviewed_by: profile.id, reviewed_at: new Date().toISOString(), updated_at: new Date().toISOString()
-        }).eq("id", entryId).in("entry_type", ["community", "delegation"]).eq("status", "pending")
+        }).eq("id", entryId).eq("status", "pending")
           .select("id,entry_type,delegation_slot,user_id,artist,song_title,status,moderation_comment").maybeSingle();
         if (updated.error) throw new Error("Не удалось сохранить решение: " + updated.error.message);
         if (!updated.data) throw new Error("Заявка уже обработана или не найдена.");
@@ -1032,7 +1036,10 @@ ${link}
           const applicant = await db.from("profiles").select("telegram_id").eq("id", updated.data.user_id).maybeSingle();
           if (applicant.data?.telegram_id) {
             const message = decision === "approved"
-              ? "Ваша заявка «" + updated.data.song_title + "» исполнителя " + updated.data.artist + " одобрена для отбора SpringVision на United By Music."
+              ? "Ваша заявка «" + updated.data.song_title + "» исполнителя " + updated.data.artist +
+                (updated.data.entry_type === "delegation"
+                  ? " одобрена и автоматически допущена во второй тур SpringVision на United By Music."
+                  : " одобрена для первого тура SpringVision на United By Music.")
               : "Ваша заявка «" + updated.data.song_title + "» исполнителя " + updated.data.artist + " отклонена." +
                 (comment ? "\nКомментарий организаторов: " + comment : "");
             try { await sendTelegram(botToken, Number(applicant.data.telegram_id), message); }
@@ -1040,38 +1047,48 @@ ${link}
           }
         }
         await writeAudit("ubm_application_" + decision, "ubm_entry", entryId, {
-          comment, entry_type: updated.data.entry_type, delegation_slot: updated.data.delegation_slot
+          comment, entry_type: updated.data.entry_type, delegation_slot: updated.data.delegation_slot,
+          automatic_second_round: updated.data.entry_type === "delegation" && decision === "approved"
         });
         return json({ ok: true, entry: updated.data });
       }
       case "admin_ubm_set_finalists": {
         requireAdmin();
         const ids = Array.isArray(body.entryIds) ? [...new Set(body.entryIds.map((id: any) => String(id)))].filter(Boolean) : [];
-        if (ids.length !== 10) throw new Error("Для второго тура выбери ровно десять финалистов.");
+        if (ids.length !== 10) throw new Error("Для второго тура выбери ровно десять пользовательских финалистов.");
         const settings = await getUbmSettings();
         if (settings.applications_open || settings.voting_open || settings.stage === "completed" || Number(settings.current_round) > 0) {
           throw new Error("Выбор финалистов нельзя менять после запуска голосования.");
         }
-        const selected = await db.from("ubm_entries").select("id")
-          .in("id", ids).in("status", ["approved", "finalist", "eliminated"]);
+        const legacyDelegation = await db.from("ubm_entries").update({
+          status: "finalist", updated_at: new Date().toISOString()
+        }).eq("entry_type", "delegation").eq("status", "approved");
+        if (legacyDelegation.error) throw new Error("Не удалось обновить автоматических финалистов делегации.");
+        const selected = await db.from("ubm_entries").select("id,entry_type")
+          .in("id", ids).eq("entry_type", "community").in("status", ["approved", "finalist", "eliminated"]);
         if (selected.error || (selected.data || []).length !== 10) {
-          throw new Error("Все десять заявок должны быть одобрены организаторами.");
+          throw new Error("Все десять выбранных заявок должны быть пользовательскими и одобренными организаторами.");
         }
         const clear = await db.from("ubm_entries").update({ status: "eliminated", updated_at: new Date().toISOString() })
-          .in("status", ["approved", "finalist", "eliminated"]);
-        if (clear.error) throw new Error("Не удалось обновить список участников: " + clear.error.message);
+          .eq("entry_type", "community").in("status", ["approved", "finalist", "eliminated"]);
+        if (clear.error) throw new Error("Не удалось обновить список пользовательских заявок: " + clear.error.message);
         const setFinalists = await db.from("ubm_entries").update({
           status: "finalist", moderation_comment: null, updated_at: new Date().toISOString()
-        }).in("id", ids);
+        }).eq("entry_type", "community").in("id", ids);
         if (setFinalists.error) throw new Error("Не удалось сохранить финалистов: " + setFinalists.error.message);
+        const delegationFinalists = await db.from("ubm_entries").select("id")
+          .eq("entry_type", "delegation").eq("status", "finalist");
+        if (delegationFinalists.error) throw new Error("Не удалось получить автоматических финалистов делегации.");
+        const delegationCount = (delegationFinalists.data || []).length;
         const updatedSettings = await db.from("ubm_settings").update({
           stage: "shortlisting", results_published: false, updated_by: profile.id, updated_at: new Date().toISOString()
         }).eq("singleton", true);
         if (updatedSettings.error) throw new Error("Финалисты выбраны, но статус отбора не обновился: " + updatedSettings.error.message);
-        await writeAudit("ubm_finalists_selected", "ubm_selection", undefined, { entry_ids: ids });
-        return json({ ok: true, finalistCount: ids.length });
+        await writeAudit("ubm_finalists_selected", "ubm_selection", undefined, {
+          community_entry_ids: ids, community_finalists: ids.length, automatic_delegation_finalists: delegationCount
+        });
+        return json({ ok: true, communityFinalistCount: ids.length, delegationFinalistCount: delegationCount, finalistCount: ids.length + delegationCount });
       }
-
       case "admin_ubm_set_registration": {
         requireAdmin();
         const open = Boolean(body.open);
@@ -1094,9 +1111,25 @@ ${link}
         if (settings.applications_open || settings.voting_open || settings.stage === "completed") {
           throw new Error("Сначала закрой приём заявок и предыдущее голосование.");
         }
-        const finalists = await db.from("ubm_entries").select("id").eq("status", "finalist");
-        if (finalists.error) throw new Error("Не удалось проверить финалистов.");
-        if ((finalists.data || []).length !== 10) throw new Error("Перед запуском голосования нужно выбрать ровно десять финалистов.");
+        const legacyDelegation = await db.from("ubm_entries").update({
+          status: "finalist", updated_at: new Date().toISOString()
+        }).eq("entry_type", "delegation").eq("status", "approved");
+        if (legacyDelegation.error) throw new Error("Не удалось обновить автоматических финалистов делегации.");
+        const [finalists, pendingDelegation] = await Promise.all([
+          db.from("ubm_entries").select("id,entry_type").eq("status", "finalist"),
+          db.from("ubm_entries").select("id", { count: "exact", head: true })
+            .eq("entry_type", "delegation").eq("status", "pending")
+        ]);
+        if (finalists.error || pendingDelegation.error) throw new Error("Не удалось проверить финалистов второго тура.");
+        const communityFinalistCount = (finalists.data || []).filter((entry: any) => entry.entry_type === "community").length;
+        const delegationFinalistCount = (finalists.data || []).filter((entry: any) => entry.entry_type === "delegation").length;
+        if (communityFinalistCount !== 10) {
+          throw new Error("Для второго тура нужно выбрать ровно десять пользовательских финалистов. Сейчас: " + communityFinalistCount + ".");
+        }
+        if (Number(pendingDelegation.count || 0) > 0) {
+          throw new Error("Сначала одобри или отклони все заявки делегации. Одобренные автоматически попадут во второй тур.");
+        }
+        if (delegationFinalistCount > 5) throw new Error("Второй тур не может содержать больше пяти заявок делегации.");
         if (Number(settings.current_round) > 0) {
           if (!settings.results_published) throw new Error("Сначала опубликуй результаты предыдущего тура.");
           const previous = await getUbmStandings(Number(settings.current_round));
@@ -1110,10 +1143,15 @@ ${link}
           results_published: false, updated_by: profile.id, updated_at: new Date().toISOString()
         }).eq("singleton", true).select("*").single();
         if (updated.error) throw new Error("Не удалось открыть телеголосование: " + updated.error.message);
-        await writeAudit("ubm_televote_opened", "ubm_selection", undefined, { round: roundNumber });
-        return json({ ok: true, settings: updated.data });
+        await writeAudit("ubm_televote_opened", "ubm_selection", undefined, {
+          round: roundNumber, community_finalists: communityFinalistCount, delegation_finalists: delegationFinalistCount
+        });
+        return json({
+          ok: true, settings: updated.data,
+          communityFinalistCount, delegationFinalistCount,
+          participantCount: communityFinalistCount + delegationFinalistCount
+        });
       }
-
       case "admin_ubm_close_voting": {
         requireAdmin();
         const settings = await getUbmSettings();
