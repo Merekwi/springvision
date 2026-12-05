@@ -336,7 +336,9 @@
     const resultSection = $('#ubmResultsSection');
     resultSection.hidden = !settings.results_published || !Array.isArray(data.standings);
     if (!resultSection.hidden) {
-      $('#ubmResultsRound').textContent = 'ТУР ' + String(settings.current_round).padStart(2, '0');
+      $('#ubmResultsRound').textContent = Number(settings.current_round) > 1
+        ? 'ДОП. ТУР ' + String(settings.current_round)
+        : 'ВТОРОЙ ТУР';
       $('#ubmResultsCaption').textContent = settings.stage === 'completed'
         ? 'Победитель отбора опубликован организаторами.'
         : 'Опубликованы результаты текущего тура.';
