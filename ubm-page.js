@@ -35,7 +35,7 @@
     applyTheme(document.documentElement.dataset.theme === 'dark' ? 'spring' : 'dark');
   });
 
-  const state = { public: null, admin: null, busy: false };
+  const state = { public: null, admin: null, busy: false, refreshing: false, adminLoading: false };
   const statusNames = {
     preparing: 'Подготовка отбора',
     registration: 'Приём заявок',
@@ -526,11 +526,16 @@
   };
 
   const loadAdmin = async () => {
-    if (!state.public?.isAdmin) return;
-    const data = await api('admin_ubm_list_applications');
-    state.admin = data;
-    renderAdminControls(data);
-    await loadAdminDelegation();
+    if (!state.public?.isAdmin || state.adminLoading) return;
+    state.adminLoading = true;
+    try {
+      const data = await api('admin_ubm_list_applications');
+      state.admin = data;
+      renderAdminControls(data);
+      await loadAdminDelegation();
+    } finally {
+      state.adminLoading = false;
+    }
   };
 
   const reviewEntry = async (entryId, decision, comment, button) => {
@@ -730,4 +735,18 @@
   };
 
   start();
+
+  // Keep the public UBM page fresh while it is open, without polling background tabs.
+  window.setInterval(async () => {
+    if (document.visibilityState !== 'visible' || state.refreshing) return;
+    state.refreshing = true;
+    try {
+      await loadPublic();
+      await loadDelegationPublic();
+    } catch (_) {
+      // Preserve the last successfully rendered public state on transient network failures.
+    } finally {
+      state.refreshing = false;
+    }
+  }, 20000);
 })();
