@@ -3,7 +3,8 @@
 create or replace function public.enforce_ubm_three_application_limit()
 returns trigger
 language plpgsql
-as $$
+set search_path = ''
+as $
 declare
   existing_count integer;
 begin
