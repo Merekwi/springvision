@@ -417,6 +417,25 @@ Deno.serve(async (request) => {
   const action = String(body.action || "");
   const db = createClient(supabaseUrl, serviceRoleKey, { auth: { persistSession: false, autoRefreshToken: false } });
 
+  const withUbmMediaUrls = async (rows: any[]) => Promise.all((rows || []).map(async (entry: any) => {
+    const sign = async (path: string | null) => {
+      if (!path) return null;
+      const result = await db.storage.from(BUCKET).createSignedUrl(path, 3600);
+      if (result.error) {
+        console.error("Could not sign UBM media URL:", entry.id, result.error);
+        return null;
+      }
+      return result.data?.signedUrl || null;
+    };
+    const [recap_url, performer_photo_url] = await Promise.all([
+      sign(entry.recap_storage_path || null),
+      sign(entry.performer_photo_storage_path || null)
+    ]);
+    const { recap_storage_path, performer_photo_storage_path, ...safeEntry } = entry;
+    return { ...safeEntry, recap_url, performer_photo_url };
+  }));
+
+
   if (action === "submission_edit_info" || action === "submission_edit_submit") {
     const token = String(body.token || "");
     if (!/^[a-f0-9]{64}$/.test(token)) return json({ error: "Персональная ссылка недействительна." }, 400);
@@ -816,15 +835,17 @@ ${link}
 
       case "public_ubm_entries": {
         const result = await db.from("ubm_entries")
-          .select("id,delegation_slot,artist,song_title,performance_url,status,updated_at")
+          .select("id,delegation_slot,artist,song_title,performance_url,status,updated_at,recap_storage_path,performer_photo_storage_path")
           .eq("entry_type", "delegation")
           .in("status", ["approved", "finalist", "winner", "eliminated"])
           .order("delegation_slot", { ascending: true });
         if (result.error) throw new Error("Не удалось получить одобренные заявки делегации UBM: " + result.error.message);
+        const entries = await withUbmMediaUrls(result.data || []);
         return json({
-          entries: (result.data || []).map((entry: any) => ({
+          entries: entries.map((entry: any) => ({
             id: entry.id, slot: entry.delegation_slot, artist: entry.artist,
             song_title: entry.song_title, performance_url: entry.performance_url,
+            recap_url: entry.recap_url, performer_photo_url: entry.performer_photo_url,
             status: entry.status, updated_at: entry.updated_at
           }))
         });
@@ -833,11 +854,11 @@ ${link}
         const settings = await getUbmSettings();
         const [publicEntriesResult, myEntriesResult, ballotResult] = await Promise.all([
           db.from("ubm_entries")
-            .select("id,entry_type,delegation_slot,artist,song_title,performance_url,status,created_at")
+            .select("id,entry_type,delegation_slot,artist,song_title,performance_url,status,created_at,recap_storage_path,performer_photo_storage_path")
             .in("status", ["approved", "finalist", "winner", "eliminated"])
             .order("created_at", { ascending: true }),
           db.from("ubm_entries")
-            .select("id,entry_type,delegation_slot,artist,song_title,performance_url,status,moderation_comment,created_at")
+            .select("id,entry_type,delegation_slot,artist,song_title,performance_url,status,moderation_comment,created_at,recap_storage_path,performer_photo_storage_path")
             .eq("user_id", profile.id).eq("entry_type", "community")
             .order("created_at", { ascending: false }),
           settings.current_round > 0
@@ -847,6 +868,8 @@ ${link}
         if (publicEntriesResult.error || myEntriesResult.error || ballotResult.error) {
           throw new Error("Не удалось загрузить данные отбора UBM.");
         }
+        const publicEntries = await withUbmMediaUrls(publicEntriesResult.data || []);
+        const myEntries = await withUbmMediaUrls(myEntriesResult.data || []);
         let standings: any[] | null = null;
         if (settings.current_round > 0 && (isAdmin || settings.results_published)) {
           standings = await getUbmStandings(Number(settings.current_round));
@@ -861,9 +884,9 @@ ${link}
           },
           profile: { id: profile.id, display_name: profile.display_name, telegram_username: profile.telegram_username },
           isAdmin,
-          entries: publicEntriesResult.data || [],
-          myEntries: myEntriesResult.data || [],
-          myEntryCount: (myEntriesResult.data || []).length,
+          entries: publicEntries,
+          myEntries,
+          myEntryCount: myEntries.length,
           alreadyVoted: Boolean(ballotResult.data),
           standings
         });
@@ -874,6 +897,7 @@ ${link}
         if (!settings.applications_open || settings.stage !== "registration") {
           throw new Error("Приём заявок UBM сейчас закрыт.");
         }
+        if (!form) throw new Error("Прикрепи рекап и фотографию исполнителя.");
         const artist = String(body.artist || "").trim();
         const songTitle = String(body.songTitle || "").trim();
         const performanceUrl = String(body.performanceUrl || "").trim();
@@ -884,16 +908,44 @@ ${link}
         try { parsedUrl = new URL(performanceUrl); }
         catch { throw new Error("Проверь ссылку на песню."); }
         if (parsedUrl.protocol !== "https:") throw new Error("Ссылка должна начинаться с https://.");
+
+        const recap = form.get("recap");
+        const performerPhoto = form.get("performerPhoto");
+        const recapTypes: Record<string, string> = { "video/mp4": "mp4", "video/webm": "webm", "video/quicktime": "mov" };
+        const photoTypes: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
+        if (!(recap instanceof File) || !recap.size) throw new Error("Прикрепи видео рекапа в формате MP4, WebM или MOV.");
+        if (recap.size > 50 * 1024 * 1024) throw new Error("Рекап не должен превышать 50 МБ.");
+        if (!recapTypes[recap.type]) throw new Error("Рекап должен быть в формате MP4, WebM или MOV.");
+        if (!(performerPhoto instanceof File) || !performerPhoto.size) throw new Error("Прикрепи фотографию исполнителя.");
+        if (performerPhoto.size > 10 * 1024 * 1024) throw new Error("Фото исполнителя не должно превышать 10 МБ.");
+        if (!photoTypes[performerPhoto.type]) throw new Error("Фото должно быть в формате JPG, PNG или WebP.");
+
         const countResult = await db.from("ubm_entries").select("id", { count: "exact", head: true })
           .eq("entry_type", "community").eq("user_id", profile.id);
         if (countResult.error) throw new Error("Не удалось проверить количество твоих заявок.");
         if (Number(countResult.count || 0) >= 3) throw new Error("Можно отправить не более трёх заявок на одного участника.");
+
+        const recapPath = "ubm/recaps/community/" + profile.id + "/" + crypto.randomUUID() + "." + recapTypes[recap.type];
+        const photoPath = "ubm/performer-photos/community/" + profile.id + "/" + crypto.randomUUID() + "." + photoTypes[performerPhoto.type];
+        const recapUpload = await db.storage.from(BUCKET).upload(recapPath, recap, { contentType: recap.type, upsert: false });
+        if (recapUpload.error) throw new Error("Не удалось загрузить рекап: " + recapUpload.error.message);
+        const photoUpload = await db.storage.from(BUCKET).upload(photoPath, performerPhoto, { contentType: performerPhoto.type, upsert: false });
+        if (photoUpload.error) {
+          await db.storage.from(BUCKET).remove([recapPath]);
+          throw new Error("Не удалось загрузить фотографию исполнителя: " + photoUpload.error.message);
+        }
         const saved = await db.from("ubm_entries").insert({
           entry_type: "community", user_id: profile.id, artist, song_title: songTitle,
-          performance_url: parsedUrl.href, status: "pending"
+          performance_url: parsedUrl.href, recap_storage_path: recapPath,
+          performer_photo_storage_path: photoPath, status: "pending"
         }).select("id,artist,song_title,performance_url,status,created_at").single();
-        if (saved.error) throw new Error("Не удалось отправить заявку: " + saved.error.message);
-        await writeAudit("ubm_application_submitted", "ubm_entry", saved.data.id, { artist, song_title: songTitle });
+        if (saved.error) {
+          await db.storage.from(BUCKET).remove([recapPath, photoPath]);
+          throw new Error("Не удалось отправить заявку: " + saved.error.message);
+        }
+        await writeAudit("ubm_application_submitted", "ubm_entry", saved.data.id, {
+          artist, song_title: songTitle, recap_attached: true, performer_photo_attached: true
+        });
         return json({ ok: true, entry: saved.data });
       }
 
@@ -936,7 +988,7 @@ ${link}
       case "admin_ubm_list_applications": {
         requireAdmin();
         const result = await db.from("ubm_entries")
-          .select("id,entry_type,delegation_slot,user_id,artist,song_title,performance_url,status,moderation_comment,created_at")
+          .select("id,entry_type,delegation_slot,user_id,artist,song_title,performance_url,status,moderation_comment,created_at,recap_storage_path,performer_photo_storage_path")
           .order("created_at", { ascending: false });
         if (result.error) throw new Error("Не удалось загрузить заявки UBM: " + result.error.message);
         const userIds = [...new Set((result.data || []).map((entry: any) => entry.user_id).filter(Boolean))];
@@ -946,7 +998,8 @@ ${link}
           if (profilesResult.error) throw new Error("Не удалось получить авторов заявок.");
           profilesById = new Map((profilesResult.data || []).map((item: any) => [String(item.id), item]));
         }
-        const entries = (result.data || []).map((entry: any) => ({
+        const mediaEntries = await withUbmMediaUrls(result.data || []);
+        const entries = mediaEntries.map((entry: any) => ({
           ...entry, applicant: entry.user_id ? profilesById.get(String(entry.user_id)) || null : null
         }));
         const settings = await getUbmSettings();
@@ -1831,11 +1884,12 @@ ${link}
             .select("id,slot,artist,song_title,performance_url,updated_at")
             .order("slot", { ascending: true }),
           db.from("ubm_entries")
-            .select("id,delegation_slot,status,moderation_comment,reviewed_at")
+            .select("id,delegation_slot,status,moderation_comment,reviewed_at,recap_storage_path,performer_photo_storage_path")
             .eq("entry_type", "delegation")
         ]);
         if (slotsResult.error || unifiedResult.error) throw new Error("Не удалось загрузить заявки UBM.");
-        const moderationBySlot = new Map((unifiedResult.data || []).map((entry: any) => [
+        const mediaEntries = await withUbmMediaUrls(unifiedResult.data || []);
+        const moderationBySlot = new Map(mediaEntries.map((entry: any) => [
           Number(entry.delegation_slot), entry
         ]));
         return json({
@@ -1844,7 +1898,9 @@ ${link}
             return {
               ...entry, status: moderation?.status || "pending",
               moderation_comment: moderation?.moderation_comment || null,
-              reviewed_at: moderation?.reviewed_at || null
+              reviewed_at: moderation?.reviewed_at || null,
+              recap_url: moderation?.recap_url || null,
+              performer_photo_url: moderation?.performer_photo_url || null
             };
           })
         });
@@ -1867,22 +1923,76 @@ ${link}
         try { parsedUrl = new URL(performanceUrl); }
         catch { throw new Error("Проверьте ссылку на песню."); }
         if (parsedUrl.protocol !== "https:") throw new Error("Ссылка должна начинаться с https://.");
-        const saved = await db.from("ubm_delegation_entries").upsert({
-          slot, artist, song_title: songTitle, performance_url: parsedUrl.href,
-          created_by: profile.id, updated_at: new Date().toISOString()
-        }, { onConflict: "slot" }).select("id,slot,artist,song_title,performance_url,updated_at").single();
-        if (saved.error) throw new Error("Не удалось сохранить заявку UBM: " + saved.error.message);
-        const unified = await db.from("ubm_entries").upsert({
-          id: saved.data.id, entry_type: "delegation", delegation_slot: slot, user_id: null,
-          artist, song_title: songTitle, performance_url: parsedUrl.href,
-          status: "pending", moderation_comment: null, reviewed_by: null, reviewed_at: null,
-          updated_at: new Date().toISOString()
-        }, { onConflict: "id" });
-        if (unified.error) throw new Error("Заявка сохранена в списке делегации, но не попала в общий список UBM: " + unified.error.message);
-        await writeAudit("ubm_delegation_entry_saved", "ubm_delegation_entry", saved.data.id, {
-          slot, artist, song_title: songTitle
-        });
-        return json({ entry: saved.data });
+
+        const currentResult = await db.from("ubm_entries")
+          .select("id,recap_storage_path,performer_photo_storage_path")
+          .eq("entry_type", "delegation").eq("delegation_slot", slot).maybeSingle();
+        if (currentResult.error) throw new Error("Не удалось проверить вложения заявки делегации.");
+        const current = currentResult.data || null;
+        const rawRecap = form?.get("recap");
+        const rawPhoto = form?.get("performerPhoto");
+        if (rawRecap !== undefined && rawRecap !== null && !(rawRecap instanceof File)) throw new Error("Некорректный файл рекапа.");
+        if (rawPhoto !== undefined && rawPhoto !== null && !(rawPhoto instanceof File)) throw new Error("Некорректный файл фотографии.");
+        const recapFile = rawRecap instanceof File && rawRecap.size ? rawRecap : null;
+        const photoFile = rawPhoto instanceof File && rawPhoto.size ? rawPhoto : null;
+        const recapTypes: Record<string, string> = { "video/mp4": "mp4", "video/webm": "webm", "video/quicktime": "mov" };
+        const photoTypes: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
+        if (recapFile && recapFile.size > 50 * 1024 * 1024) throw new Error("Рекап не должен превышать 50 МБ.");
+        if (recapFile && !recapTypes[recapFile.type]) throw new Error("Рекап должен быть в формате MP4, WebM или MOV.");
+        if (photoFile && photoFile.size > 10 * 1024 * 1024) throw new Error("Фото исполнителя не должно превышать 10 МБ.");
+        if (photoFile && !photoTypes[photoFile.type]) throw new Error("Фото должно быть в формате JPG, PNG или WebP.");
+        if (!recapFile && !current?.recap_storage_path) throw new Error("Прикрепите рекап в формате MP4, WebM или MOV.");
+        if (!photoFile && !current?.performer_photo_storage_path) throw new Error("Прикрепите фотографию исполнителя.");
+
+        const newPaths: string[] = [];
+        let newRecapPath: string | null = null;
+        let newPhotoPath: string | null = null;
+        try {
+          if (recapFile) {
+            newRecapPath = "ubm/recaps/delegation/" + slot + "/" + crypto.randomUUID() + "." + recapTypes[recapFile.type];
+            const uploaded = await db.storage.from(BUCKET).upload(newRecapPath, recapFile, { contentType: recapFile.type, upsert: false });
+            if (uploaded.error) throw new Error("Не удалось загрузить рекап: " + uploaded.error.message);
+            newPaths.push(newRecapPath);
+          }
+          if (photoFile) {
+            newPhotoPath = "ubm/performer-photos/delegation/" + slot + "/" + crypto.randomUUID() + "." + photoTypes[photoFile.type];
+            const uploaded = await db.storage.from(BUCKET).upload(newPhotoPath, photoFile, { contentType: photoFile.type, upsert: false });
+            if (uploaded.error) throw new Error("Не удалось загрузить фотографию исполнителя: " + uploaded.error.message);
+            newPaths.push(newPhotoPath);
+          }
+
+          const recapPath = newRecapPath || current?.recap_storage_path || null;
+          const photoPath = newPhotoPath || current?.performer_photo_storage_path || null;
+          const saved = await db.from("ubm_delegation_entries").upsert({
+            slot, artist, song_title: songTitle, performance_url: parsedUrl.href,
+            created_by: profile.id, updated_at: new Date().toISOString()
+          }, { onConflict: "slot" }).select("id,slot,artist,song_title,performance_url,updated_at").single();
+          if (saved.error) throw new Error("Не удалось сохранить заявку UBM: " + saved.error.message);
+          const unified = await db.from("ubm_entries").upsert({
+            id: saved.data.id, entry_type: "delegation", delegation_slot: slot, user_id: null,
+            artist, song_title: songTitle, performance_url: parsedUrl.href,
+            recap_storage_path: recapPath, performer_photo_storage_path: photoPath,
+            status: "pending", moderation_comment: null, reviewed_by: null, reviewed_at: null,
+            updated_at: new Date().toISOString()
+          }, { onConflict: "id" });
+          if (unified.error) throw new Error("Заявка сохранена в списке делегации, но не попала в общий список UBM: " + unified.error.message);
+
+          const oldPaths = [
+            newRecapPath && current?.recap_storage_path ? current.recap_storage_path : null,
+            newPhotoPath && current?.performer_photo_storage_path ? current.performer_photo_storage_path : null
+          ].filter(Boolean) as string[];
+          if (oldPaths.length) {
+            const removed = await db.storage.from(BUCKET).remove(oldPaths);
+            if (removed.error) console.error("Could not remove replaced UBM delegation media:", slot, removed.error);
+          }
+          await writeAudit("ubm_delegation_entry_saved", "ubm_delegation_entry", saved.data.id, {
+            slot, artist, song_title: songTitle, recap_attached: Boolean(recapPath), performer_photo_attached: Boolean(photoPath)
+          });
+          return json({ entry: saved.data });
+        } catch (error) {
+          if (newPaths.length) await db.storage.from(BUCKET).remove(newPaths);
+          throw error;
+        }
       }
 
       case "admin_delete_ubm_entry": {
@@ -1891,12 +2001,21 @@ ${link}
         if (!Number.isInteger(slot) || slot < 1 || slot > 5) throw new Error("Некорректный номер заявки.");
         const settings = await getUbmSettings();
         if (Number(settings.current_round) > 0) throw new Error("После запуска телеголосования нельзя удалять заявки делегации.");
+        const current = await db.from("ubm_entries")
+          .select("id,recap_storage_path,performer_photo_storage_path")
+          .eq("entry_type", "delegation").eq("delegation_slot", slot).maybeSingle();
+        if (current.error) throw new Error("Не удалось получить вложения заявки перед удалением.");
         const removed = await db.from("ubm_delegation_entries").delete()
           .eq("slot", slot).select("id").maybeSingle();
         if (removed.error) throw new Error("Не удалось удалить заявку UBM: " + removed.error.message);
         if (!removed.data) throw new Error("В этом слоте ещё нет заявки.");
         const unified = await db.from("ubm_entries").delete().eq("id", removed.data.id);
         if (unified.error) throw new Error("Заявка удалена из слота, но не из общего списка: " + unified.error.message);
+        const paths = [current.data?.recap_storage_path, current.data?.performer_photo_storage_path].filter(Boolean) as string[];
+        if (paths.length) {
+          const cleanup = await db.storage.from(BUCKET).remove(paths);
+          if (cleanup.error) console.error("Could not clean deleted UBM delegation media:", slot, cleanup.error);
+        }
         await writeAudit("ubm_delegation_entry_deleted", "ubm_delegation_entry", removed.data.id, { slot });
         return json({ ok: true, slot });
       }
