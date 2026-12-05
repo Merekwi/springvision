@@ -995,7 +995,7 @@ ${link}
           stage: "shortlisting", results_published: false, updated_by: profile.id, updated_at: new Date().toISOString()
         }).eq("singleton", true);
         if (updatedSettings.error) throw new Error("Финалисты выбраны, но статус отбора не обновился: " + updatedSettings.error.message);
-        await writeAudit("ubm_finalists_selected", "ubm_selection", null, { entry_ids: ids });
+        await writeAudit("ubm_finalists_selected", "ubm_selection", undefined, { entry_ids: ids });
         return json({ ok: true, finalistCount: ids.length });
       }
 
@@ -1037,7 +1037,7 @@ ${link}
           results_published: false, updated_by: profile.id, updated_at: new Date().toISOString()
         }).eq("singleton", true).select("*").single();
         if (updated.error) throw new Error("Не удалось открыть телеголосование: " + updated.error.message);
-        await writeAudit("ubm_televote_opened", "ubm_selection", null, { round: roundNumber });
+        await writeAudit("ubm_televote_opened", "ubm_selection", undefined, { round: roundNumber });
         return json({ ok: true, settings: updated.data });
       }
 
@@ -1052,7 +1052,7 @@ ${link}
           updated_by: profile.id, updated_at: new Date().toISOString()
         }).eq("singleton", true);
         if (updated.error) throw new Error("Не удалось закрыть голосование: " + updated.error.message);
-        await writeAudit("ubm_televote_closed", "ubm_selection", null, { round: settings.current_round, margin });
+        await writeAudit("ubm_televote_closed", "ubm_selection", undefined, { round: settings.current_round, margin });
         return json({ ok: true, standings, margin, requiresExtraRound: margin < 100 });
       }
 
@@ -1078,7 +1078,7 @@ ${link}
           updated_by: profile.id, updated_at: new Date().toISOString()
         }).eq("singleton", true);
         if (updated.error) throw new Error("Не удалось опубликовать результаты: " + updated.error.message);
-        await writeAudit(finish ? "ubm_winner_published" : "ubm_results_published", "ubm_selection", null, {
+        await writeAudit(finish ? "ubm_winner_published" : "ubm_results_published", "ubm_selection", undefined, {
           round: settings.current_round, winner_id: finish ? standings[0].id : null, margin
         });
         return json({ ok: true, finished: finish, standings, margin });
