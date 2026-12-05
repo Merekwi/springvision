@@ -221,7 +221,9 @@
     const count = $('#ubmCandidateCount');
     if (!root) return;
     root.replaceChildren();
-    const visible = (entries || []).filter(entry => ['approved', 'finalist', 'winner'].includes(entry.status));
+    const visible = (entries || []).filter(entry =>
+      entry.entry_type === 'community' && ['approved', 'finalist', 'winner', 'eliminated'].includes(entry.status)
+    );
     if (count) count.textContent = visible.length + ' заявок';
     if (!visible.length) {
       root.append(emptyState('После проверки организаторами здесь появятся опубликованные заявки.'));
