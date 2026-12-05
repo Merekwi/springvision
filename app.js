@@ -215,6 +215,171 @@
     openDialog('adminDialog');
   };
   const adminError = (error) => toast(error instanceof Error ? error.message : 'Не получилось. Попробуй ещё раз.');
+  const renderUbmEntries = (entries = []) => {
+    const root = $('#ubmEntries');
+    if (!root) return;
+    const bySlot = new Map((Array.isArray(entries) ? entries : []).map(entry => [Number(entry.slot), entry]));
+    const count = bySlot.size;
+    const countLabel = $('#ubmEntriesCount');
+    const progress = $('#ubmEntriesProgress');
+    if (countLabel) countLabel.textContent = count + ' из 5 опубликовано';
+    if (progress) progress.style.width = Math.min(100, count / 5 * 100) + '%';
+    root.replaceChildren();
+
+    for (let slot = 1; slot <= 5; slot++) {
+      const entry = bySlot.get(slot);
+      const card = document.createElement('article');
+      card.className = 'ubm-entry-card' + (entry ? ' is-filled' : ' is-empty');
+      const number = document.createElement('span');
+      number.className = 'ubm-entry-number';
+      number.textContent = 'ЗАЯВКА ' + String(slot).padStart(2, '0');
+      card.append(number);
+
+      if (!entry) {
+        const title = document.createElement('strong');
+        title.textContent = 'Заявка готовится';
+        const note = document.createElement('small');
+        note.textContent = 'Делегация добавит её сюда';
+        card.append(title, note);
+      } else {
+        const artist = document.createElement('strong');
+        artist.className = 'ubm-entry-artist';
+        artist.textContent = entry.artist || 'Исполнитель';
+        const song = document.createElement('span');
+        song.className = 'ubm-entry-song';
+        song.textContent = entry.song_title || 'Название песни';
+        card.append(artist, song);
+        try {
+          const url = new URL(entry.performance_url);
+          if (url.protocol === 'https:') {
+            const link = document.createElement('a');
+            link.className = 'ubm-entry-link';
+            link.href = url.href;
+            link.target = '_blank';
+            link.rel = 'noopener noreferrer';
+            link.textContent = 'Слушать заявку ↗';
+            card.append(link);
+          }
+        } catch (_) {}
+      }
+      root.append(card);
+    }
+  };
+
+  const loadUbmEntries = async () => {
+    if (!window.SpringVisionAPI?.configured()) {
+      renderUbmEntries([]);
+      return;
+    }
+    try {
+      const result = await window.SpringVisionAPI.request('public_ubm_entries');
+      renderUbmEntries(result.entries || []);
+    } catch (error) {
+      renderUbmEntries([]);
+      const count = $('#ubmEntriesCount');
+      if (count) count.textContent = 'Не удалось загрузить список';
+      console.warn('Could not load UBM delegation entries:', error);
+    }
+  };
+
+  const renderAdminUbmEntries = (entries = []) => {
+    const root = $('#ubmAdminEntries');
+    if (!root) return;
+    const bySlot = new Map((Array.isArray(entries) ? entries : []).map(entry => [Number(entry.slot), entry]));
+    root.replaceChildren();
+
+    for (let slot = 1; slot <= 5; slot++) {
+      const entry = bySlot.get(slot) || {};
+      const card = document.createElement('article');
+      card.className = 'ubm-admin-entry';
+
+      const header = document.createElement('div');
+      header.className = 'ubm-admin-entry-head';
+      const title = document.createElement('strong');
+      title.textContent = 'Заявка ' + String(slot).padStart(2, '0');
+      const state = document.createElement('span');
+      state.className = entry.id ? 'is-published' : 'is-empty';
+      state.textContent = entry.id ? 'Опубликована' : 'Пустой слот';
+      header.append(title, state);
+
+      const makeField = (caption, type, maxLength, placeholder, initialValue) => {
+        const label = document.createElement('label');
+        label.textContent = caption;
+        const input = document.createElement('input');
+        input.type = type;
+        input.maxLength = maxLength;
+        input.placeholder = placeholder;
+        input.value = initialValue || '';
+        label.append(input);
+        return { label, input };
+      };
+      const artistField = makeField('Исполнитель', 'text', 120, 'Имя исполнителя', entry.artist);
+      const songField = makeField('Название песни', 'text', 160, 'Название композиции', entry.song_title);
+      const linkField = makeField('Ссылка на песню', 'url', 2048, 'https://…', entry.performance_url);
+      const message = document.createElement('p');
+      message.className = 'ubm-admin-entry-message';
+      message.setAttribute('role', 'status');
+
+      const actions = document.createElement('div');
+      actions.className = 'ubm-admin-entry-actions';
+      const save = document.createElement('button');
+      save.type = 'button';
+      save.className = 'button button-small';
+      save.textContent = entry.id ? 'Сохранить изменения' : 'Добавить заявку';
+      const remove = document.createElement('button');
+      remove.type = 'button';
+      remove.className = 'button button-ghost button-small';
+      remove.textContent = 'Удалить';
+      remove.disabled = !entry.id;
+      actions.append(save, remove);
+
+      save.addEventListener('click', async () => {
+        const artist = artistField.input.value.trim();
+        const songTitle = songField.input.value.trim();
+        const performanceUrl = linkField.input.value.trim();
+        if (!artist || !songTitle || !performanceUrl) {
+          message.textContent = 'Заполни исполнителя, название песни и ссылку.';
+          return;
+        }
+        save.disabled = true;
+        message.textContent = 'Сохраняем заявку…';
+        try {
+          await window.SpringVisionAPI.request('admin_save_ubm_entry', {
+            slot, artist, songTitle, performanceUrl
+          });
+          await Promise.all([loadAdminUbmEntries(), loadUbmEntries()]);
+          toast('Заявка ' + slot + ' сохранена');
+        } catch (error) {
+          message.textContent = error instanceof Error ? error.message : 'Не удалось сохранить заявку.';
+          save.disabled = false;
+        }
+      });
+
+      remove.addEventListener('click', async () => {
+        if (!entry.id) return;
+        if (!window.confirm('Удалить заявку ' + slot + ' из делегации UBM?')) return;
+        remove.disabled = true;
+        message.textContent = 'Удаляем заявку…';
+        try {
+          await window.SpringVisionAPI.request('admin_delete_ubm_entry', { slot });
+          await Promise.all([loadAdminUbmEntries(), loadUbmEntries()]);
+          toast('Заявка ' + slot + ' удалена');
+        } catch (error) {
+          message.textContent = error instanceof Error ? error.message : 'Не удалось удалить заявку.';
+          remove.disabled = false;
+        }
+      });
+
+      card.append(header, artistField.label, songField.label, linkField.label, actions, message);
+      root.append(card);
+    }
+  };
+
+  const loadAdminUbmEntries = async () => {
+    const result = await window.SpringVisionAPI.request('admin_list_ubm_entries');
+    renderAdminUbmEntries(result.entries || []);
+  };
+
   const loadAdminApplications = async () => {
     const seasonId = await selectedSeason('#adminAppSeason');
     const result = await window.SpringVisionAPI.request('admin_list_submissions', { seasonId });
@@ -412,7 +577,10 @@
     if (!currentIsAdmin) { toast('Нет доступа к этому разделу.'); return; }
     try {
 
-      if (section === 'applications') {
+      if (section === 'ubm') {
+        showAdminDialog('Заявки делегации UBM', '<p class="admin-message">Заполни до пяти заявок SpringVision. Каждая карточка соответствует отдельному слоту на главной странице.</p><div id="ubmAdminEntries" class="ubm-admin-grid"></div>');
+        await loadAdminUbmEntries();
+      } else if (section === 'applications') {
 
         showAdminDialog('Модерация заявок',`<div class="admin-form-row"><label>Сезон<div class="season-select-wrap"><button type="button" id="adminAppSeasonTrigger" class="season-select-trigger" aria-expanded="false">Список сезонов… <span>⌄</span></button><div id="adminAppSeasonMenu" class="season-select-menu" hidden></div><select id="adminAppSeason" class="season-select-native" required aria-hidden="true" tabindex="-1"></select></div></label><button type="button" class="button button-small" id="loadAdminApps">Обновить</button></div><div class="admin-inline-actions"><button type="button" class="button button-ghost button-small" id="downloadRecaps">Скачать все рекапы ZIP</button></div><div id="adminApplicationsList" class="admin-applications-list"></div>`);
         const appSeasons = await fillSeasonSelect($('#adminAppSeason'));
@@ -1736,6 +1904,7 @@
       currentProfile = state.profile || null;
       currentIsAdmin = Boolean(state.isAdmin);
       $('#admin').hidden = !currentIsAdmin;
+      void loadUbmEntries();
       if (!state.season) {
         $('#seasonStatus').textContent = 'Сезон ещё не создан';
         $('#seasonTitle').textContent = 'SpringVision';
