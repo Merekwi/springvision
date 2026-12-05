@@ -1337,3 +1337,81 @@ html[data-theme="dark"] .ubm-page-heading h1{color:var(--text)}
   .ubm-page-main .ubm-content{padding-top:23px}
   .ubm-page-footer{font-size:9px}
 }
+
+
+/* Dedicated UBM selection system */
+.ubm-operation-section,.ubm-admin-console{margin-top:28px;padding-top:26px;border-top:1px solid var(--line)}
+.ubm-action-card,.ubm-info-card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:20px;box-shadow:var(--shadow-soft,0 8px 26px rgba(37,54,42,.06))}
+.ubm-info-card{color:var(--muted);font-size:13px}
+.ubm-form{display:grid;gap:14px}
+.ubm-form label{display:grid;gap:7px;color:var(--text);font-size:12px;font-weight:750}
+.ubm-form input,.ubm-delegation-admin-grid input,.ubm-vote-input{width:100%;min-width:0;border:1px solid var(--line);border-radius:12px;background:var(--surface,var(--bg));color:var(--text);padding:12px 13px;font:inherit;outline:none}
+.ubm-form input:focus,.ubm-delegation-admin-grid input:focus,.ubm-vote-input:focus{border-color:var(--pink);box-shadow:0 0 0 3px rgba(226,112,151,.12)}
+.ubm-form label small{font-size:10px;font-weight:500;color:var(--muted)}
+.ubm-form-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.ubm-form-footer,.ubm-subheading-row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.ubm-form-footer{margin-top:4px;color:var(--muted);font-size:11px}
+.ubm-feedback{min-height:18px;margin:0;color:var(--muted);font-size:11px}
+.ubm-feedback.is-error{color:#c54d65}.ubm-feedback.is-success{color:#38835f}
+.ubm-my-applications,.ubm-public-entries{margin-top:22px}
+.ubm-subheading-row{margin-bottom:12px}
+.ubm-subheading-row h4{margin:0;color:var(--text);font-size:16px}
+.ubm-subheading-row>span{color:var(--muted);font-size:10px}
+.ubm-admin-list,.ubm-candidate-grid,.ubm-results-list,.ubm-vote-list{display:grid;gap:10px}
+.ubm-candidate-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.ubm-candidate-card,.ubm-admin-application,.ubm-vote-row,.ubm-result-row{display:flex;align-items:center;gap:13px;min-width:0;padding:14px;border:1px solid var(--line);border-radius:15px;background:var(--card)}
+.ubm-candidate-copy,.ubm-admin-app-copy,.ubm-vote-copy,.ubm-result-copy{display:grid;gap:4px;min-width:0;flex:1}
+.ubm-candidate-copy strong,.ubm-admin-app-copy strong,.ubm-vote-copy strong,.ubm-result-copy strong{color:var(--text);font-size:13px;overflow-wrap:anywhere}
+.ubm-candidate-copy small,.ubm-admin-app-copy small,.ubm-vote-copy small,.ubm-result-copy small{color:var(--muted);font-size:10px;overflow-wrap:anywhere}
+.ubm-entry-type{display:inline-flex;align-items:center;width:max-content;padding:4px 7px;border-radius:20px;background:var(--surface,var(--bg));color:var(--muted);font-size:8px;font-weight:850;letter-spacing:.08em;text-transform:uppercase}
+.ubm-status-tag{flex:none;padding:5px 8px;border-radius:20px;background:var(--surface,var(--bg));color:var(--muted);font-size:9px;font-weight:800}
+.ubm-status-tag.is-approved,.ubm-status-tag.is-finalist,.ubm-status-tag.is-winner{background:rgba(75,163,120,.12);color:#32835c}
+.ubm-status-tag.is-rejected,.ubm-status-tag.is-eliminated{background:rgba(204,88,103,.1);color:#bf5366}
+.ubm-vote-meter{display:grid;gap:10px;margin-bottom:16px}
+.ubm-vote-meter>div:first-child{display:flex;align-items:baseline;gap:8px}
+.ubm-vote-meter strong{font-size:28px;line-height:1;color:var(--text);font-variant-numeric:tabular-nums}
+.ubm-vote-meter span{font-size:11px;color:var(--muted)}
+.ubm-vote-meter-track,.ubm-entry-progress{height:7px;background:var(--line);border-radius:20px;overflow:hidden}
+.ubm-vote-meter-track>span,.ubm-entry-progress>span{display:block;width:0;height:100%;background:var(--pink);border-radius:20px;transition:width .2s ease}
+.ubm-vote-row{justify-content:space-between}
+.ubm-vote-input{width:74px;text-align:center;padding:9px;font-weight:800;font-variant-numeric:tabular-nums}
+.ubm-results-list{gap:7px}
+.ubm-result-row{padding:12px 14px}
+.ubm-result-rank{width:30px;height:30px;display:grid;place-items:center;flex:none;border-radius:10px;background:var(--surface,var(--bg));color:var(--text);font-weight:900}
+.ubm-result-points{min-width:54px;text-align:right;font-size:17px;font-weight:900;color:var(--text);font-variant-numeric:tabular-nums}
+.ubm-admin-console{margin-top:34px;padding:24px;border:1px solid var(--line);border-radius:22px;background:var(--card);box-shadow:var(--shadow-soft,0 8px 26px rgba(37,54,42,.06))}
+.ubm-admin-console-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:14px}
+.ubm-admin-console-heading h3{margin:7px 0;color:var(--text);font-size:24px}
+.ubm-admin-console-heading p,.ubm-admin-help{margin:0;color:var(--muted);font-size:11px;line-height:1.55}
+.ubm-admin-mark{padding:7px 10px;border:1px solid var(--line);border-radius:9px;color:var(--muted);font-size:9px;font-weight:900;letter-spacing:.12em}
+.ubm-admin-status{margin:18px 0 12px;padding:13px 15px;border-radius:13px;background:var(--surface,var(--bg));color:var(--text);font-size:12px;font-weight:750}
+.ubm-admin-controls{display:flex;gap:9px;flex-wrap:wrap}
+.ubm-admin-controls .button,.ubm-admin-block>.button{font-size:11px}
+.ubm-admin-block{margin-top:23px;padding-top:20px;border-top:1px solid var(--line)}
+.ubm-admin-application{align-items:flex-start}
+.ubm-admin-app-actions{display:flex;gap:7px;flex-wrap:wrap}
+.ubm-admin-app-actions .button{padding:7px 10px;font-size:10px}
+.ubm-admin-app-actions .button:disabled{opacity:.5}
+.ubm-admin-app-comment{width:100%;margin-top:8px;border:1px solid var(--line);border-radius:10px;background:var(--surface,var(--bg));color:var(--text);padding:9px;font:inherit;font-size:11px}
+.ubm-finalist-choices{display:grid;gap:7px;margin:12px 0}
+.ubm-finalist-choice{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;color:var(--text);font-size:11px}
+.ubm-finalist-choice input{width:16px;height:16px;accent-color:var(--pink)}
+.ubm-admin-result-actions{margin-top:12px}
+.ubm-delegation-admin-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:12px}
+.ubm-delegation-slot{display:grid;gap:9px;padding:13px;border:1px solid var(--line);border-radius:14px}
+.ubm-delegation-slot>strong{font-size:11px;color:var(--text)}
+.ubm-delegation-slot label{display:grid;gap:5px;color:var(--muted);font-size:10px}
+.ubm-delegation-slot input{padding:9px 10px;font-size:11px}
+.ubm-delegation-slot-actions{display:flex;gap:7px;flex-wrap:wrap}
+.ubm-delegation-slot-actions .button{padding:7px 9px;font-size:9px}
+.ubm-empty-state{padding:16px;border:1px dashed var(--line);border-radius:13px;color:var(--muted);font-size:11px;text-align:center}
+@media(max-width:760px){
+  .ubm-form-grid,.ubm-candidate-grid,.ubm-delegation-admin-grid{grid-template-columns:1fr}
+  .ubm-admin-console{padding:16px;border-radius:18px}
+  .ubm-admin-console-heading h3{font-size:20px}
+  .ubm-admin-app-actions{width:100%}
+  .ubm-admin-app-actions .button{flex:1}
+  .ubm-vote-input{width:66px}
+  .ubm-action-card{padding:15px}
+  .ubm-admin-controls .button{flex:1}
+}
