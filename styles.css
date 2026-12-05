@@ -1288,3 +1288,52 @@ html[data-theme="dark"] .ubm-admin-entry-head .is-published{color:#a7d2a9}
   .ubm-hero-main{grid-template-columns:minmax(0,1fr) 76px}.ubm-hero h2{font-size:27px}
   .ubm-stat-row>div{padding-right:7px}.ubm-entry-grid{grid-template-columns:1fr}.ubm-content-heading{gap:9px}
 }
+
+
+/* Compact home-page notification linking to the dedicated UBM selection page */
+.ubm-notice{
+  position:relative;display:grid;grid-template-columns:58px minmax(0,1fr) auto;align-items:center;gap:17px;
+  margin:27px 0 7px;padding:17px 21px;border:1px solid rgba(238,232,224,.22);border-radius:21px;
+  color:#f5f0e9;text-decoration:none;overflow:hidden;
+  background:radial-gradient(ellipse at 92% 10%,rgba(207,151,179,.26),transparent 33%),
+    linear-gradient(112deg,#2c4937 0%,#344638 56%,#4b3b4e 100%);
+  box-shadow:0 12px 30px rgba(43,65,47,.17);
+  transition:transform .2s ease,box-shadow .2s ease,border-color .2s ease;
+}
+.ubm-notice:hover{transform:translateY(-2px);box-shadow:0 17px 36px rgba(43,65,47,.23);border-color:rgba(229,165,191,.48)}
+.ubm-notice-mark{display:grid;place-items:center;width:58px;height:58px;border:1px solid rgba(238,226,223,.24);border-radius:17px;background:rgba(239,229,226,.1);font-family:Georgia,"Times New Roman",serif;font-size:20px;font-weight:700;letter-spacing:-.7px;color:#f0c1d2}
+.ubm-notice-copy{display:grid;gap:3px;min-width:0}
+.ubm-notice-kicker{display:flex;align-items:center;gap:8px;color:#e5a5bf;font-size:8px;font-weight:800;letter-spacing:1.55px}
+.ubm-notice-kicker i{width:7px;height:7px;border-radius:50%;background:#e8a9c2;box-shadow:0 0 0 4px rgba(232,169,194,.13);animation:ubmPulse 1.8s ease-in-out infinite}
+.ubm-notice-copy>strong{font-family:Georgia,"Times New Roman",serif;font-size:clamp(16px,2.1vw,22px);font-weight:600;line-height:1.25;color:#f6f1e8}
+.ubm-notice-copy>small{font-size:10px;color:rgba(239,240,229,.69);line-height:1.5}
+.ubm-notice-action{display:flex;align-items:center;gap:12px;padding:10px 13px;border:1px solid rgba(238,226,223,.22);border-radius:12px;color:#f3c9d8;font-size:10px;font-weight:800;white-space:nowrap;background:rgba(255,255,255,.055)}
+.ubm-notice-action b{font-size:15px;font-weight:500}
+.ubm-page-topbar{margin-bottom:20px}
+.ubm-page-main{padding:8px 0 55px}
+.ubm-page-heading{padding:0 3px 24px}
+.ubm-page-back{display:inline-flex;align-items:center;gap:8px;margin-bottom:18px;color:var(--muted);font-size:11px;font-weight:800;text-decoration:none}
+.ubm-page-back:hover{color:var(--pink)}
+.ubm-page-heading h1{max-width:900px;margin:9px 0 10px;font-family:Georgia,"Times New Roman",serif;font-size:clamp(33px,5vw,57px);font-weight:600;line-height:1.06;letter-spacing:-1.6px;color:var(--text)}
+.ubm-page-heading h1 span{display:block;color:var(--pink)}
+.ubm-page-heading p{max-width:720px;margin:0;color:var(--muted);font-size:13px;line-height:1.8}
+.ubm-page-main .ubm-hero{margin-bottom:0}
+.ubm-page-main .ubm-content{padding-top:30px}
+.ubm-page-footer{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:20px 0 30px;border-top:1px solid var(--line);color:var(--muted);font-size:10px}
+.ubm-page-footer a{font-weight:800;text-decoration:none}
+.ubm-page-footer a:hover{color:var(--pink)}
+html[data-theme="dark"] .ubm-page-heading h1{color:var(--text)}
+@media(max-width:760px){
+  .ubm-notice{grid-template-columns:47px minmax(0,1fr);gap:12px;margin:18px 0 2px;padding:14px;border-radius:18px}
+  .ubm-notice-mark{width:47px;height:47px;border-radius:14px;font-size:17px}
+  .ubm-notice-copy>strong{font-size:16px}
+  .ubm-notice-copy>small{font-size:9px}
+  .ubm-notice-action{grid-column:2;justify-self:start;padding:7px 10px;font-size:9px}
+  .ubm-page-topbar{margin-bottom:12px}
+  .ubm-page-main{padding-top:4px}
+  .ubm-page-heading{padding-bottom:18px}
+  .ubm-page-heading h1{font-size:36px}
+  .ubm-page-heading p{font-size:11px}
+  .ubm-page-main .ubm-content{padding-top:23px}
+  .ubm-page-footer{font-size:9px}
+}
