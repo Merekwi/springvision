@@ -487,8 +487,9 @@
           setBusy(save, true, 'Сохраняем…');
           try {
             await api('admin_save_ubm_entry', { slot, artist: artist.value.trim(), songTitle: song.value.trim(), performanceUrl: url.value.trim() });
-            setFeedback('ubmAdminMargin', 'Заявка делегации ' + slot + ' сохранена.', 'success');
+            setFeedback('ubmAdminMargin', 'Заявка делегации ' + slot + ' отправлена на одобрение.', 'success');
             await loadPublic();
+            await loadDelegationPublic();
             await loadAdmin();
           } catch (error) {
             setFeedback('ubmAdminMargin', error.message || 'Не удалось сохранить заявку.', 'error');
@@ -507,6 +508,7 @@
               await api('admin_delete_ubm_entry', { slot });
               setFeedback('ubmAdminMargin', 'Заявка из слота ' + slot + ' удалена.', 'success');
               await loadPublic();
+              await loadDelegationPublic();
               await loadAdmin();
             } catch (error) {
               setFeedback('ubmAdminMargin', error.message || 'Не удалось удалить заявку.', 'error');
@@ -537,6 +539,7 @@
       await api('admin_ubm_review_application', { entryId, decision, comment: String(comment || '').trim() });
       setFeedback('ubmAdminMargin', decision === 'approved' ? 'Заявка одобрена.' : 'Заявка отклонена.', 'success');
       await loadPublic();
+      await loadDelegationPublic();
     } catch (error) {
       setFeedback('ubmAdminMargin', error.message || 'Не удалось обработать заявку.', 'error');
     } finally { setBusy(button, false); }
