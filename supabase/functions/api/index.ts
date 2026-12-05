@@ -1947,6 +1947,7 @@ ${link}
         const newPaths: string[] = [];
         let newRecapPath: string | null = null;
         let newPhotoPath: string | null = null;
+        let persisted = false;
         try {
           if (recapFile) {
             newRecapPath = "ubm/recaps/delegation/" + slot + "/" + crypto.randomUUID() + "." + recapTypes[recapFile.type];
@@ -1976,6 +1977,7 @@ ${link}
             updated_at: new Date().toISOString()
           }, { onConflict: "id" });
           if (unified.error) throw new Error("Заявка сохранена в списке делегации, но не попала в общий список UBM: " + unified.error.message);
+          persisted = true;
 
           const oldPaths = [
             newRecapPath && current?.recap_storage_path ? current.recap_storage_path : null,
@@ -1990,7 +1992,7 @@ ${link}
           });
           return json({ entry: saved.data });
         } catch (error) {
-          if (newPaths.length) await db.storage.from(BUCKET).remove(newPaths);
+          if (!persisted && newPaths.length) await db.storage.from(BUCKET).remove(newPaths);
           throw error;
         }
       }
