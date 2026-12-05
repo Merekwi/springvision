@@ -246,8 +246,12 @@
     if (!section) return;
     section.hidden = !settings.voting_open;
     if (!settings.voting_open) return;
-    $('#ubmVotingRound').textContent = 'ТУР ' + String(settings.current_round).padStart(2, '0');
-    $('#ubmVotingTitle').textContent = Number(settings.current_round) > 1 ? 'Дополнительный тур' : 'Поддержи десять финалистов';
+    $('#ubmVotingRound').textContent = Number(settings.current_round) > 1
+      ? 'ДОП. ТУР ' + String(settings.current_round)
+      : 'ВТОРОЙ ТУР';
+    $('#ubmVotingTitle').textContent = Number(settings.current_round) > 1
+      ? 'Дополнительный тур'
+      : 'Поддержи участников второго тура';
     const root = $('#ubmVoteCandidates');
     root.replaceChildren();
     if (!candidates.length) {
@@ -418,7 +422,9 @@
       } else {
         const note = document.createElement('small');
         note.className = 'ubm-admin-help';
-        note.textContent = entry.moderation_comment || (entry.entry_type === 'delegation' ? 'Заявка делегации' : 'Заявка уже обработана');
+        note.textContent = entry.entry_type === 'delegation' && entry.status === 'finalist'
+          ? 'Одобрена · автоматически допущена во второй тур'
+          : entry.moderation_comment || (entry.entry_type === 'delegation' ? 'Заявка делегации' : 'Заявка уже обработана');
         card.append(note);
       }
       root.append(card);
@@ -429,12 +435,41 @@
     const root = $('#ubmAdminFinalistChoices');
     if (!root) return;
     root.replaceChildren();
-    const eligible = (entries || []).filter(entry => ['approved', 'finalist', 'eliminated'].includes(entry.status));
-    const selected = eligible.filter(entry => entry.status === 'finalist');
-    $('#ubmFinalistCount').textContent = selected.length + ' из 10';
+    const rows = Array.isArray(entries) ? entries : [];
+    const automatic = rows.filter(entry => entry.entry_type === 'delegation' && entry.status === 'finalist');
+    const eligible = rows.filter(entry =>
+      entry.entry_type === 'community' && ['approved', 'finalist', 'eliminated'].includes(entry.status)
+    );
+    const automaticHeading = document.createElement('div');
+    automaticHeading.className = 'ubm-finalist-section-title';
+    automaticHeading.textContent = 'Автоматически проходят во второй тур · ' + automatic.length + ' заявок';
+    root.append(automaticHeading);
+    if (automatic.length) {
+      automatic.forEach(entry => {
+        const card = document.createElement('div');
+        card.className = 'ubm-finalist-choice is-auto-finalist';
+        const mark = document.createElement('span');
+        mark.className = 'ubm-auto-finalist-mark';
+        mark.textContent = '✓';
+        const copy = document.createElement('span');
+        copy.textContent = entry.artist + ' — ' + entry.song_title + ' · делегация SpringVision';
+        card.append(mark, copy);
+        root.append(card);
+      });
+    } else {
+      const note = document.createElement('small');
+      note.className = 'ubm-admin-help';
+      note.textContent = 'Здесь появятся заявки делегации после одобрения организаторами.';
+      root.append(note);
+    }
+    const communityHeading = document.createElement('div');
+    communityHeading.className = 'ubm-finalist-section-title';
+    communityHeading.textContent = 'Первый тур · выбери 10 пользовательских финалистов';
+    root.append(communityHeading);
     if (!eligible.length) {
-      root.append(emptyState('Сначала одобри заявки и добавь пять заявок делегации.'));
+      root.append(emptyState('Пользовательские заявки появятся здесь после одобрения.'));
       $('#ubmAdminSaveFinalists').disabled = true;
+      updateFinalistCount();
       return;
     }
     eligible.forEach(entry => {
@@ -448,7 +483,7 @@
       input.disabled = Boolean(settings.applications_open || settings.voting_open || Number(settings.current_round) > 0 || settings.stage === 'completed');
       input.addEventListener('change', updateFinalistCount);
       const copy = document.createElement('span');
-      copy.textContent = entry.artist + ' — ' + entry.song_title + (entry.entry_type === 'delegation' ? ' · SpringVision' : '');
+      copy.textContent = entry.artist + ' — ' + entry.song_title;
       label.append(input, copy);
       root.append(label);
     });
@@ -456,8 +491,10 @@
   };
 
   const updateFinalistCount = () => {
-    const count = document.querySelectorAll('#ubmAdminFinalistChoices input:checked').length;
-    $('#ubmFinalistCount').textContent = count + ' из 10';
+    const count = document.querySelectorAll('#ubmAdminFinalistChoices input[type="checkbox"]:checked').length;
+    const entries = state.admin?.entries || [];
+    const automaticCount = entries.filter(entry => entry.entry_type === 'delegation' && entry.status === 'finalist').length;
+    $('#ubmFinalistCount').textContent = count + ' / 10 + ' + automaticCount + ' авто';
     const settings = state.admin?.settings || {};
     const locked = Boolean(settings.applications_open || settings.voting_open || Number(settings.current_round) > 0 || settings.stage === 'completed');
     $('#ubmAdminSaveFinalists').disabled = count !== 10 || state.busy || locked;
@@ -466,19 +503,23 @@
   const renderAdminControls = (data) => {
     const settings = data.settings || {};
     const entries = data.entries || [];
-    const finalistCount = entries.filter(entry => entry.status === 'finalist').length;
+    const communityFinalistCount = entries.filter(entry => entry.entry_type === 'community' && entry.status === 'finalist').length;
+    const delegationFinalistCount = entries.filter(entry => entry.entry_type === 'delegation' && entry.status === 'finalist').length;
+    const pendingDelegationCount = entries.filter(entry => entry.entry_type === 'delegation' && entry.status === 'pending').length;
+    const finalistCount = communityFinalistCount + delegationFinalistCount;
     const margin = (data.standings || []).length > 1
       ? Number(data.standings[0].points || 0) - Number(data.standings[1].points || 0)
       : 0;
     const stage = statusNames[settings.stage] || settings.stage || 'Неизвестный этап';
     $('#ubmAdminStatus').textContent = stage + ' · Приём заявок: ' + (settings.applications_open ? 'открыт' : 'закрыт') +
       ' · Телеголосование: ' + (settings.voting_open ? 'открыто' : 'закрыто') +
-      ' · Финалистов: ' + finalistCount + ' / 10' +
-      ' · Тур: ' + Number(settings.current_round || 0);
+      ' · Второй тур: ' + communityFinalistCount + ' / 10 + ' + delegationFinalistCount + ' делегации' +
+      ' · Голосование: ' + Number(settings.current_round || 0);
     $('#ubmAdminToggleRegistration').textContent = settings.applications_open ? 'Закрыть приём заявок' : 'Открыть приём заявок';
     $('#ubmAdminToggleRegistration').disabled = settings.voting_open || Number(settings.current_round) > 0 || settings.stage === 'completed';
     $('#ubmAdminOpenVoting').hidden = Boolean(settings.voting_open) || Number(settings.current_round) > 0;
-    $('#ubmAdminOpenVoting').disabled = settings.applications_open || finalistCount !== 10 || settings.stage === 'completed';
+    $('#ubmAdminOpenVoting').textContent = 'Открыть второй тур · ' + finalistCount + ' участников';
+    $('#ubmAdminOpenVoting').disabled = settings.applications_open || communityFinalistCount !== 10 || pendingDelegationCount > 0 || settings.stage === 'completed';
     $('#ubmAdminCloseVoting').hidden = !settings.voting_open;
     updateFinalistCount();
     if (settings.voting_open || settings.applications_open || Number(settings.current_round) > 0 || settings.stage === 'completed') $('#ubmAdminSaveFinalists').disabled = true;
@@ -489,7 +530,7 @@
     $('#ubmAdminMargin').textContent = settings.current_round > 0 && !settings.voting_open
       ? 'Отрыв лидера: ' + margin + ' баллов. ' + (margin >= 100 ? 'Требование выполнено: можно объявить победителя.' : 'Для победы нужен отрыв не менее 100 баллов. Нужен дополнительный тур.')
       : settings.voting_open ? 'Голосование идёт. Итоги скрыты от зрителей до публикации.'
-      : 'Когда будут выбраны десять финалистов, можно открыть голосование.';
+      : 'Первый тур выбирает десять пользовательских финалистов. Одобренные заявки делегации автоматически включаются во второй тур.';
     const resultsReady = !settings.voting_open && Number(settings.current_round) > 0 && Array.isArray(data.standings) && data.standings.length > 0;
     $('#ubmAdminPublishResults').hidden = !resultsReady || Boolean(settings.results_published) || margin >= 100;
     $('#ubmAdminExtraRound').hidden = !resultsReady || !settings.results_published || margin >= 100 || settings.stage === 'completed';
@@ -724,7 +765,7 @@
     try {
       await api('admin_ubm_set_finalists', { entryIds });
       await loadPublic();
-      setFeedback('ubmAdminMargin', 'Десять финалистов сохранены.', 'success');
+      setFeedback('ubmAdminMargin', 'Десять пользовательских финалистов выбраны. Делегация проходит во второй тур автоматически.', 'success');
     } catch (error) { setFeedback('ubmAdminMargin', error.message, 'error'); }
     finally { setBusy(button, false); updateFinalistCount(); }
   });
