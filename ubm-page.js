@@ -426,7 +426,7 @@
       ' · Тур: ' + Number(settings.current_round || 0);
     $('#ubmAdminToggleRegistration').textContent = settings.applications_open ? 'Закрыть приём заявок' : 'Открыть приём заявок';
     $('#ubmAdminToggleRegistration').disabled = settings.voting_open || Number(settings.current_round) > 0 || settings.stage === 'completed';
-    $('#ubmAdminOpenVoting').hidden = Boolean(settings.voting_open);
+    $('#ubmAdminOpenVoting').hidden = Boolean(settings.voting_open) || Number(settings.current_round) > 0;
     $('#ubmAdminOpenVoting').disabled = settings.applications_open || finalistCount !== 10 || settings.stage === 'completed';
     $('#ubmAdminCloseVoting').hidden = !settings.voting_open;
     updateFinalistCount();
