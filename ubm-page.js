@@ -329,7 +329,7 @@
       title.textContent = entry.artist + ' — ' + entry.song_title;
       const owner = document.createElement('small');
       owner.textContent = entry.entry_type === 'delegation'
-        ? 'Делегация SpringVision · слот ' + entry.delegation_slot
+        ? 'Делегация SpringVision · слот ' + entry.delegation_slot + ' · общие условия отбора'
         : 'Участник: ' + (entry.applicant?.display_name || 'Профиль') + (entry.applicant?.telegram_username ? ' · @' + entry.applicant.telegram_username : '');
       copy.append(title, owner);
       const link = document.createElement('a');
@@ -348,7 +348,7 @@
       comment.value = entry.moderation_comment || '';
       const stateTag = makeTag(entry.status);
       card.append(copy, stateTag);
-      if (entry.entry_type === 'community' && entry.status === 'pending') {
+      if (entry.status === 'pending') {
         const approve = document.createElement('button');
         approve.type = 'button';
         approve.className = 'button button-small';
@@ -462,6 +462,7 @@
         card.className = 'ubm-delegation-slot';
         const title = document.createElement('strong');
         title.textContent = 'Заявка ' + String(slot).padStart(2, '0');
+        const statusTag = entry.id ? makeTag(entry.status) : null;
         const makeField = (caption, type, value, placeholder, maxLength) => {
           const label = document.createElement('label');
           label.textContent = caption;
@@ -513,7 +514,8 @@
           });
           actions.append(remove);
         }
-        card.append(title, artist.parentElement, song.parentElement, url.parentElement, actions);
+        if (statusTag) card.append(title, statusTag, artist.parentElement, song.parentElement, url.parentElement, actions);
+        else card.append(title, artist.parentElement, song.parentElement, url.parentElement, actions);
         root.append(card);
       }
     } catch (error) {
@@ -696,7 +698,7 @@
           const song = document.createElement('span');
           song.className = 'ubm-entry-song';
           song.textContent = entry.song_title || 'Название песни';
-          card.append(artist, song);
+          card.append(artist, song, makeTag(entry.status));
           try {
             const url = new URL(entry.performance_url);
             if (url.protocol === 'https:') {
