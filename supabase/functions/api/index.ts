@@ -784,6 +784,14 @@ ${link}
         return json({ok:true,sent,failed,total:rows.length,complete:sent===rows.length});
       }
 
+      case "public_ubm_entries": {
+        const result = await db.from("ubm_delegation_entries")
+          .select("slot,artist,song_title,performance_url,updated_at")
+          .order("slot", { ascending: true });
+        if (result.error) throw new Error("Не удалось получить заявки делегации UBM: " + result.error.message);
+        return json({ entries: result.data || [] });
+      }
+
       case "me":
         return json({ profile, isAdmin });
 
@@ -1502,6 +1510,52 @@ ${link}
         }
         await writeAudit("season_created", "season", result.data.id, { season_number: seasonNumber });
         return json({ season: result.data });
+      }
+
+      case "admin_list_ubm_entries": {
+        requireAdmin();
+        const result = await db.from("ubm_delegation_entries")
+          .select("id,slot,artist,song_title,performance_url,updated_at")
+          .order("slot", { ascending: true });
+        if (result.error) throw new Error("Не удалось загрузить заявки UBM: " + result.error.message);
+        return json({ entries: result.data || [] });
+      }
+
+      case "admin_save_ubm_entry": {
+        requireAdmin();
+        const slot = Number(body.slot);
+        const artist = String(body.artist || "").trim();
+        const songTitle = String(body.songTitle || "").trim();
+        const performanceUrl = String(body.performanceUrl || "").trim();
+        if (!Number.isInteger(slot) || slot < 1 || slot > 5) throw new Error("Выберите один из пяти слотов делегации.");
+        if (!artist || artist.length > 120) throw new Error("Имя исполнителя должно содержать от 1 до 120 символов.");
+        if (!songTitle || songTitle.length > 160) throw new Error("Название песни должно содержать от 1 до 160 символов.");
+        if (!performanceUrl || performanceUrl.length > 2048) throw new Error("Укажите ссылку на песню длиной не более 2048 символов.");
+        let parsedUrl: URL;
+        try { parsedUrl = new URL(performanceUrl); }
+        catch { throw new Error("Проверьте ссылку на песню."); }
+        if (parsedUrl.protocol !== "https:") throw new Error("Ссылка должна начинаться с https://.");
+        const saved = await db.from("ubm_delegation_entries").upsert({
+          slot, artist, song_title: songTitle, performance_url: parsedUrl.href,
+          created_by: profile.id, updated_at: new Date().toISOString()
+        }, { onConflict: "slot" }).select("id,slot,artist,song_title,performance_url,updated_at").single();
+        if (saved.error) throw new Error("Не удалось сохранить заявку UBM: " + saved.error.message);
+        await writeAudit("ubm_delegation_entry_saved", "ubm_delegation_entry", saved.data.id, {
+          slot, artist, song_title: songTitle
+        });
+        return json({ entry: saved.data });
+      }
+
+      case "admin_delete_ubm_entry": {
+        requireAdmin();
+        const slot = Number(body.slot);
+        if (!Number.isInteger(slot) || slot < 1 || slot > 5) throw new Error("Некорректный номер заявки.");
+        const removed = await db.from("ubm_delegation_entries").delete()
+          .eq("slot", slot).select("id").maybeSingle();
+        if (removed.error) throw new Error("Не удалось удалить заявку UBM: " + removed.error.message);
+        if (!removed.data) throw new Error("В этом слоте ещё нет заявки.");
+        await writeAudit("ubm_delegation_entry_deleted", "ubm_delegation_entry", removed.data.id, { slot });
+        return json({ ok: true, slot });
       }
 
       case "admin_list_submissions": {
