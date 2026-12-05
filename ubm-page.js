@@ -66,13 +66,16 @@
     if (busy) {
       button.dataset.originalText = button.textContent;
       button.disabled = true;
+      button.setAttribute('aria-busy', 'true');
       if (busyText) button.textContent = busyText;
     } else {
       button.disabled = false;
+      button.removeAttribute('aria-busy');
       if (button.dataset.originalText) {
         button.textContent = button.dataset.originalText;
         delete button.dataset.originalText;
       }
+      if (button.closest('#ubmAdminPanel') && state.admin) renderAdminControls(state.admin);
     }
   };
   const api = async (action, payload = {}) => {
@@ -422,7 +425,8 @@
     $('#ubmAdminOpenVoting').hidden = Boolean(settings.voting_open);
     $('#ubmAdminOpenVoting').disabled = settings.applications_open || finalistCount !== 10 || settings.stage === 'completed';
     $('#ubmAdminCloseVoting').hidden = !settings.voting_open;
-    $('#ubmAdminSaveFinalists').disabled = finalistCount === 10 || settings.voting_open || settings.applications_open || settings.stage === 'completed';
+    updateFinalistCount();
+    if (settings.voting_open || settings.applications_open || Number(settings.current_round) > 0 || settings.stage === 'completed') $('#ubmAdminSaveFinalists').disabled = true;
     $('#ubmAdminBallots').textContent = Number(data.ballotCount || 0) + ' голосов';
     renderAdminApplications(entries);
     renderFinalistChoices(entries);
