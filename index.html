@@ -14,12 +14,12 @@
       }
     } catch (_) {}
   </script>
-  <link rel="stylesheet" href="styles.css?v=20261129-identity-1">
+  <link rel="stylesheet" href="styles.css?v=20261205-ubm-1">
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
   <script src="config.js?v=20261024-6"></script>
   <script src="api.js?v=20261129-archive-compact-2"></script>
-  <script defer src="app.js?v=20261129-identity-1"></script>
+  <script defer src="app.js?v=20261205-ubm-1"></script>
 </head>
 <body>
   <div class="app-shell">
@@ -35,6 +35,85 @@
     </header>
 
     <main>
+
+      <section class="ubm-section" id="ubm" aria-labelledby="ubmTitle">
+        <div class="ubm-hero">
+          <div class="ubm-hero-top">
+            <span class="ubm-live"><i aria-hidden="true"></i> ОТБОР SPRINGVISION</span>
+            <span class="ubm-hero-edition">UNITED BY MUSIC</span>
+          </div>
+          <div class="ubm-hero-main">
+            <div class="ubm-hero-copy">
+              <div class="ubm-kicker">СПЕЦИАЛЬНЫЙ МУЗЫКАЛЬНЫЙ ОТБОР</div>
+              <h2 id="ubmTitle">СЕЙЧАС ИДЁТ ОТБОР <span>SPRINGVISION НА UBM</span></h2>
+              <p>Пять заявок от нашей делегации, два тура отбора и зрительское голосование. Всё важное о пути SpringVision на United By Music — в одном месте.</p>
+            </div>
+            <div class="ubm-emblem" aria-hidden="true">
+              <span class="ubm-emblem-overline">SPRINGVISION</span><strong>UBM</strong>
+              <span class="ubm-emblem-heart">♡</span><small>UNITED BY MUSIC</small>
+            </div>
+          </div>
+          <div class="ubm-stat-row">
+            <div><strong>05</strong><span>заявок делегации</span></div>
+            <div><strong>02</strong><span>тура отбора</span></div>
+            <div><strong>10</strong><span>мест в финале</span></div>
+            <div><strong>50</strong><span>баллов зрителям</span></div>
+          </div>
+        </div>
+        <div class="ubm-content">
+          <div class="ubm-content-heading">
+            <div><div class="eyebrow">ПРАВИЛА ОТБОРА</div><h3>Два тура. Одна победная заявка.</h3></div>
+            <span class="ubm-format-pill">ФОРМАТ · 2 ТУРА</span>
+          </div>
+          <div class="ubm-round-grid">
+            <article class="ubm-round-card ubm-round-first">
+              <div class="ubm-round-top"><span class="ubm-round-number">01</span><span class="ubm-round-tag">ПЕРВЫЙ ТУР</span></div>
+              <h4>Отбор финалистов</h4>
+              <p>Мы рассмотрим все поступившие заявки, отсеем слабые варианты и выберем <strong>10 финалистов</strong>, которые продолжат борьбу.</p>
+              <div class="ubm-round-foot"><span>10</span><small>участников пройдут дальше</small></div>
+            </article>
+            <article class="ubm-round-card ubm-round-second">
+              <div class="ubm-round-top"><span class="ubm-round-number">02</span><span class="ubm-round-tag">ВТОРОЙ ТУР</span></div>
+              <h4>Борьба за первое место</h4>
+              <p>Десять финалистов соревнуются за победу. Победитель должен опередить ближайшего соперника <strong>минимум на 100 баллов</strong>. Если такого отрыва нет, проводится дополнительный тур.</p>
+              <div class="ubm-round-foot"><span>+100</span><small>баллов для уверенной победы</small></div>
+            </article>
+          </div>
+          <div class="ubm-rule-grid">
+            <article class="ubm-detail-card">
+              <div class="ubm-card-kicker">01 · ПОДАЧА ЗАЯВОК</div>
+              <h4>Кто может участвовать?</h4>
+              <ul>
+                <li>Каждая заявка должна соответствовать <a href="https://t.me/unitedbymusic04/14" target="_blank" rel="noopener noreferrer">официальным требованиям UBM ↗</a>.</li>
+                <li>Делегация SpringVision самостоятельно выдвигает <strong>5 заявок</strong>.</li>
+                <li>Один человек может отправить не более <strong>3 заявок</strong>.</li>
+              </ul>
+            </article>
+            <article class="ubm-detail-card ubm-vote-card">
+              <div class="ubm-card-kicker">02 · ЗРИТЕЛЬСКОЕ ГОЛОСОВАНИЕ</div>
+              <h4>Твой голос решает</h4>
+              <div class="ubm-vote-budget"><strong>50</strong><span>баллов на одного зрителя</span></div>
+              <p>Голосование проводится только среди зрителей. Распредели все 50 баллов между заявками, но не более <strong>20 баллов на одну заявку</strong>.</p>
+              <div class="ubm-vote-limit"><span>Лимит на одну заявку</span><strong>20 баллов</strong></div>
+            </article>
+          </div>
+          <section class="ubm-delegation" aria-labelledby="ubmEntriesTitle">
+            <div class="ubm-content-heading ubm-entries-heading">
+              <div><div class="eyebrow">НАША ДЕЛЕГАЦИЯ</div><h3 id="ubmEntriesTitle">Пять заявок SpringVision</h3><p>Состав делегации будет опубликован здесь организаторами.</p></div>
+              <span class="ubm-format-pill" id="ubmEntriesCount">0 из 5 опубликовано</span>
+            </div>
+            <div class="ubm-entry-progress" aria-hidden="true"><span id="ubmEntriesProgress"></span></div>
+            <div class="ubm-entry-grid" id="ubmEntries" aria-live="polite">
+              <article class="ubm-entry-card is-empty"><span class="ubm-entry-number">ЗАЯВКА 01</span><strong>Заявка готовится</strong><small>Делегация добавит её сюда</small></article>
+              <article class="ubm-entry-card is-empty"><span class="ubm-entry-number">ЗАЯВКА 02</span><strong>Заявка готовится</strong><small>Делегация добавит её сюда</small></article>
+              <article class="ubm-entry-card is-empty"><span class="ubm-entry-number">ЗАЯВКА 03</span><strong>Заявка готовится</strong><small>Делегация добавит её сюда</small></article>
+              <article class="ubm-entry-card is-empty"><span class="ubm-entry-number">ЗАЯВКА 04</span><strong>Заявка готовится</strong><small>Делегация добавит её сюда</small></article>
+              <article class="ubm-entry-card is-empty"><span class="ubm-entry-number">ЗАЯВКА 05</span><strong>Заявка готовится</strong><small>Делегация добавит её сюда</small></article>
+            </div>
+          </section>
+        </div>
+      </section>
+
       <section class="hero" id="home">
         <div class="hero-copy">
           <div class="eyebrow"><span class="live-dot"></span> МУЗЫКАЛЬНЫЙ КОНКУРС</div>
@@ -83,7 +162,7 @@
 
       <section class="section admin-section" id="admin" hidden>
         <div class="section-heading"><div><div class="eyebrow">ТОЛЬКО ДЛЯ ОРГАНИЗАТОРОВ</div><h2>Центр управления</h2><p class="section-subtitle">Сезоны, заявки, голосование и публикация результатов.</p></div></div>
-        <div class="admin-grid"><button class="admin-tile" data-admin="applications"><span>▤</span><strong>Заявки</strong><small>Одобрение и комментарии</small></button><button class="admin-tile" data-admin="voting-status"><span>✓</span><strong>Статус голосования</strong><small>Какие страны уже проголосовали</small></button><button class="admin-tile" data-admin="results"><span>★</span><strong>Результаты</strong><small>Промежуточные итоги и баллы стран</small></button><button class="admin-tile" data-admin="seasons"><span>✦</span><strong>Сезоны</strong><small>Даты и настройки конкурса</small></button><button class="admin-tile" data-admin="roles"><span>♙</span><strong>Права доступа</strong><small>Администраторы и жюри</small></button><button class="admin-tile" data-admin="notifications"><span>↗</span><strong>Уведомления</strong><small>Всем, участникам или жюри</small></button><button class="admin-tile" data-admin="archive"><span>▣</span><strong>Архив и история</strong><small>Сохранение сезонов и выгрузка данных</small></button></div>
+        <div class="admin-grid"><button class="admin-tile" data-admin="ubm"><span>✦</span><strong>Отбор UBM</strong><small>Пять заявок делегации SpringVision</small></button><button class="admin-tile" data-admin="applications"><span>▤</span><strong>Заявки</strong><small>Одобрение и комментарии</small></button><button class="admin-tile" data-admin="voting-status"><span>✓</span><strong>Статус голосования</strong><small>Какие страны уже проголосовали</small></button><button class="admin-tile" data-admin="results"><span>★</span><strong>Результаты</strong><small>Промежуточные итоги и баллы стран</small></button><button class="admin-tile" data-admin="seasons"><span>✦</span><strong>Сезоны</strong><small>Даты и настройки конкурса</small></button><button class="admin-tile" data-admin="roles"><span>♙</span><strong>Права доступа</strong><small>Администраторы и жюри</small></button><button class="admin-tile" data-admin="notifications"><span>↗</span><strong>Уведомления</strong><small>Всем, участникам или жюри</small></button><button class="admin-tile" data-admin="archive"><span>▣</span><strong>Архив и история</strong><small>Сохранение сезонов и выгрузка данных</small></button></div>
       </section>
     </main>
 
