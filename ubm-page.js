@@ -17,7 +17,7 @@
       if (icon) icon.textContent = dark ? '☀' : '☾';
       if (label) label.textContent = dark ? 'Весенняя тема' : 'Тёмная тема';
     }
-    themeColorMeta?.setAttribute('content', dark ? '#18241e' : '#bacdb8');
+    themeColorMeta?.setAttribute('content', dark ? '#17211b' : '#e6eee4');
     try {
       const telegramApp = window.Telegram?.WebApp;
       telegramApp?.setHeaderColor?.(dark ? '#18241e' : '#bacdb8');
