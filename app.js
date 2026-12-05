@@ -267,6 +267,7 @@
   };
 
   const loadUbmEntries = async () => {
+    if (!$('#ubmEntries')) return;
     if (!window.SpringVisionAPI?.configured()) {
       renderUbmEntries([]);
       return;
@@ -1904,7 +1905,6 @@
       currentProfile = state.profile || null;
       currentIsAdmin = Boolean(state.isAdmin);
       $('#admin').hidden = !currentIsAdmin;
-      void loadUbmEntries();
       if (!state.season) {
         $('#seasonStatus').textContent = 'Сезон ещё не создан';
         $('#seasonTitle').textContent = 'SpringVision';
