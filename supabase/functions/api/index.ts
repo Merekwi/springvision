@@ -1849,12 +1849,12 @@ ${link}
         requireAdmin();
         const slot = Number(body.slot);
         if (!Number.isInteger(slot) || slot < 1 || slot > 5) throw new Error("Некорректный номер заявки.");
+        const settings = await getUbmSettings();
+        if (Number(settings.current_round) > 0) throw new Error("После запуска телеголосования нельзя удалять заявки делегации.");
         const removed = await db.from("ubm_delegation_entries").delete()
           .eq("slot", slot).select("id").maybeSingle();
         if (removed.error) throw new Error("Не удалось удалить заявку UBM: " + removed.error.message);
         if (!removed.data) throw new Error("В этом слоте ещё нет заявки.");
-        const settings = await getUbmSettings();
-        if (Number(settings.current_round) > 0) throw new Error("После запуска телеголосования нельзя удалять заявки делегации.");
         const unified = await db.from("ubm_entries").delete().eq("id", removed.data.id);
         if (unified.error) throw new Error("Заявка удалена из слота, но не из общего списка: " + unified.error.message);
         await writeAudit("ubm_delegation_entry_deleted", "ubm_delegation_entry", removed.data.id, { slot });
