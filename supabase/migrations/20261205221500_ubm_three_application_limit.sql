@@ -34,3 +34,6 @@ create trigger ubm_three_application_limit
 before insert on public.ubm_entries
 for each row
 execute function public.enforce_ubm_three_application_limit();
+
+revoke execute on function public.enforce_ubm_three_application_limit() from public, anon, authenticated;
+grant execute on function public.enforce_ubm_three_application_limit() to service_role;
