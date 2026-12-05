@@ -124,6 +124,47 @@
     }
     return copy;
   };
+  const makeEntryMedia = (entry) => {
+    const media = document.createElement('div');
+    media.className = 'ubm-entry-media';
+    let hasMedia = false;
+    if (entry.performer_photo_url) {
+      try {
+        const url = new URL(entry.performer_photo_url);
+        if (url.protocol === 'https:') {
+          const link = document.createElement('a');
+          link.href = url.href;
+          link.target = '_blank';
+          link.rel = 'noopener noreferrer';
+          link.setAttribute('aria-label', 'Открыть фото исполнителя');
+          const image = document.createElement('img');
+          image.src = url.href;
+          image.alt = 'Фото исполнителя ' + (entry.artist || '');
+          image.loading = 'lazy';
+          image.className = 'ubm-entry-photo';
+          link.append(image);
+          media.append(link);
+          hasMedia = true;
+        }
+      } catch (_) {}
+    }
+    if (entry.recap_url) {
+      try {
+        const url = new URL(entry.recap_url);
+        if (url.protocol === 'https:') {
+          const link = document.createElement('a');
+          link.href = url.href;
+          link.target = '_blank';
+          link.rel = 'noopener noreferrer';
+          link.className = 'ubm-media-link';
+          link.textContent = 'Смотреть рекап ↗';
+          media.append(link);
+          hasMedia = true;
+        }
+      } catch (_) {}
+    }
+    return hasMedia ? media : null;
+  };
   const renderResults = (root, standings) => {
     if (!root) return;
     root.replaceChildren();
@@ -162,6 +203,8 @@
     rows.forEach((entry) => {
       const card = document.createElement('article');
       card.className = 'ubm-admin-application';
+      const media = makeEntryMedia(entry);
+      if (media) card.append(media);
       card.append(makeEntryCopy(entry, false), makeTag(entry.status));
       if (entry.moderation_comment) {
         const comment = document.createElement('small');
@@ -187,6 +230,8 @@
     visible.forEach(entry => {
       const card = document.createElement('article');
       card.className = 'ubm-candidate-card';
+      const media = makeEntryMedia(entry);
+      if (media) card.append(media);
       card.append(makeEntryCopy(entry), makeTag(entry.status));
       root.append(card);
     });
@@ -225,6 +270,8 @@
       input.dataset.entryId = entry.id;
       input.disabled = Boolean(data.alreadyVoted);
       input.addEventListener('input', updateVoteMeter);
+      const media = makeEntryMedia(entry);
+      if (media) row.append(media);
       row.append(copy, input);
       root.append(row);
     });
@@ -347,6 +394,8 @@
       comment.placeholder = 'Комментарий (необязательно)';
       comment.value = entry.moderation_comment || '';
       const stateTag = makeTag(entry.status);
+      const media = makeEntryMedia(entry);
+      if (media) card.append(media);
       card.append(copy, stateTag);
       if (entry.status === 'pending') {
         const approve = document.createElement('button');
@@ -468,15 +517,38 @@
           label.textContent = caption;
           const input = document.createElement('input');
           input.type = type;
-          input.value = value || '';
+          if (type !== 'file') input.value = value || '';
           input.placeholder = placeholder;
           if (maxLength) input.maxLength = maxLength;
           label.append(input);
           return input;
         };
+        const makeUploadField = (caption, accept, currentUrl, currentText, missingText) => {
+          const label = document.createElement('label');
+          label.className = 'ubm-delegation-upload';
+          label.append(document.createTextNode(caption));
+          const input = document.createElement('input');
+          input.type = 'file';
+          input.accept = accept;
+          const note = document.createElement('small');
+          note.textContent = missingText;
+          if (currentUrl) {
+            note.replaceChildren(document.createTextNode('Текущий файл: '));
+            const link = document.createElement('a');
+            link.href = currentUrl;
+            link.target = '_blank';
+            link.rel = 'noopener noreferrer';
+            link.textContent = currentText;
+            note.append(link);
+          }
+          label.append(input, note);
+          return { label, input };
+        };
         const artist = makeField('Исполнитель', 'text', entry.artist, 'Имя исполнителя', 120);
         const song = makeField('Песня', 'text', entry.song_title, 'Название композиции', 160);
         const url = makeField('Ссылка', 'url', entry.performance_url, 'https://…', 2048);
+        const recapUpload = makeUploadField('Рекап · MP4 / WebM / MOV', 'video/mp4,video/webm,video/quicktime', entry.recap_url, 'Открыть рекап ↗', 'Обязательно · до 50 МБ');
+        const photoUpload = makeUploadField('Фото исполнителя · JPG / PNG / WebP', 'image/jpeg,image/png,image/webp', entry.performer_photo_url, 'Открыть фото ↗', 'Обязательно · до 10 МБ');
         const actions = document.createElement('div');
         actions.className = 'ubm-delegation-slot-actions';
         const save = document.createElement('button');
@@ -486,8 +558,30 @@
         save.addEventListener('click', async () => {
           setBusy(save, true, 'Сохраняем…');
           try {
-            await api('admin_save_ubm_entry', { slot, artist: artist.value.trim(), songTitle: song.value.trim(), performanceUrl: url.value.trim() });
-            setFeedback('ubmAdminMargin', 'Заявка делегации ' + slot + ' отправлена на одобрение.', 'success');
+            const recapFile = recapUpload.input.files[0] || null;
+            const photoFile = photoUpload.input.files[0] || null;
+            const recapTypes = ['video/mp4', 'video/webm', 'video/quicktime'];
+            const photoTypes = ['image/jpeg', 'image/png', 'image/webp'];
+            if (recapFile && (!recapTypes.includes(recapFile.type) || recapFile.size > 50 * 1024 * 1024)) {
+              throw new Error('Рекап: MP4, WebM или MOV, до 50 МБ.');
+            }
+            if (photoFile && (!photoTypes.includes(photoFile.type) || photoFile.size > 10 * 1024 * 1024)) {
+              throw new Error('Фото: JPG, PNG или WebP, до 10 МБ.');
+            }
+            if ((!entry.recap_url && !recapFile) || (!entry.performer_photo_url && !photoFile)) {
+              throw new Error('Для заявки делегации нужны и рекап, и фото исполнителя.');
+            }
+            const payload = { slot, artist: artist.value.trim(), songTitle: song.value.trim(), performanceUrl: url.value.trim() };
+            const selectedFiles = [
+              recapFile ? { name: 'recap', file: recapFile } : null,
+              photoFile ? { name: 'performerPhoto', file: photoFile } : null
+            ].filter(Boolean);
+            if (selectedFiles.length) {
+              await window.SpringVisionAPI.requestForm('admin_save_ubm_entry', payload, selectedFiles);
+            } else {
+              await api('admin_save_ubm_entry', payload);
+            }
+            setFeedback('ubmAdminMargin', 'Заявка делегации ' + slot + ' отправлена на одобрение с вложениями.', 'success');
             await loadPublic();
             await loadDelegationPublic();
             await loadAdmin();
@@ -516,8 +610,8 @@
           });
           actions.append(remove);
         }
-        if (statusTag) card.append(title, statusTag, artist.parentElement, song.parentElement, url.parentElement, actions);
-        else card.append(title, artist.parentElement, song.parentElement, url.parentElement, actions);
+        if (statusTag) card.append(title, statusTag, artist.parentElement, song.parentElement, url.parentElement, recapUpload.label, photoUpload.label, actions);
+        else card.append(title, artist.parentElement, song.parentElement, url.parentElement, recapUpload.label, photoUpload.label, actions);
         root.append(card);
       }
     } catch (error) {
@@ -556,13 +650,29 @@
     setBusy(button, true, 'Отправляем…');
     setFeedback('ubmApplicationFeedback', '', '');
     try {
-      const entry = await api('ubm_submit_application', {
+      const recap = $('#ubmRecap')?.files?.[0];
+      const performerPhoto = $('#ubmPerformerPhoto')?.files?.[0];
+      const recapTypes = ['video/mp4', 'video/webm', 'video/quicktime'];
+      const photoTypes = ['image/jpeg', 'image/png', 'image/webp'];
+      if (!recap || !recap.size || !recapTypes.includes(recap.type)) {
+        throw new Error('Прикрепи рекап в формате MP4, WebM или MOV.');
+      }
+      if (recap.size > 50 * 1024 * 1024) throw new Error('Рекап не должен превышать 50 МБ.');
+      if (!performerPhoto || !performerPhoto.size || !photoTypes.includes(performerPhoto.type)) {
+        throw new Error('Прикрепи фото исполнителя в формате JPG, PNG или WebP.');
+      }
+      if (performerPhoto.size > 10 * 1024 * 1024) throw new Error('Фото исполнителя не должно превышать 10 МБ.');
+      if (!window.SpringVisionAPI?.configured()) throw new Error('Сервис UBM не настроен.');
+      await window.SpringVisionAPI.requestForm('ubm_submit_application', {
         artist: $('#ubmArtist').value.trim(),
         songTitle: $('#ubmSong').value.trim(),
         performanceUrl: $('#ubmPerformanceUrl').value.trim()
-      });
+      }, [
+        { name: 'recap', file: recap },
+        { name: 'performerPhoto', file: performerPhoto }
+      ]);
       $('#ubmApplicationForm').reset();
-      setFeedback('ubmApplicationFeedback', 'Заявка отправлена и ожидает проверки организаторов.', 'success');
+      setFeedback('ubmApplicationFeedback', 'Заявка отправлена с рекапом и фото исполнителя. Она ожидает проверки организаторов.', 'success');
       await loadPublic();
     } catch (error) {
       setFeedback('ubmApplicationFeedback', error.message || 'Не удалось отправить заявку.', 'error');
@@ -706,6 +816,8 @@
           const song = document.createElement('span');
           song.className = 'ubm-entry-song';
           song.textContent = entry.song_title || 'Название песни';
+          const media = makeEntryMedia(entry);
+          if (media) card.append(media);
           card.append(artist, song, makeTag(entry.status));
           try {
             const url = new URL(entry.performance_url);
