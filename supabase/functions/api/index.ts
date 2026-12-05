@@ -972,7 +972,7 @@ ${link}
           const message = decision === "approved"
             ? "Ваша заявка «" + updated.data.song_title + "» исполнителя " + updated.data.artist + " одобрена для отбора SpringVision на United By Music."
             : "Ваша заявка «" + updated.data.song_title + "» исполнителя " + updated.data.artist + " отклонена." +
-              (comment ? "\\nКомментарий организаторов: " + comment : "");
+              (comment ? "\nКомментарий организаторов: " + comment : "");
           try { await sendTelegram(botToken, Number(applicant.data.telegram_id), message); }
           catch { /* The user may not have started the bot. */ }
         }
