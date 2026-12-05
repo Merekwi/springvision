@@ -964,9 +964,18 @@ ${link}
           status: decision, moderation_comment: comment || null,
           reviewed_by: profile.id, reviewed_at: new Date().toISOString(), updated_at: new Date().toISOString()
         }).eq("id", entryId).eq("entry_type", "community").eq("status", "pending")
-          .select("id,status,moderation_comment").maybeSingle();
+          .select("id,user_id,artist,song_title,status,moderation_comment").maybeSingle();
         if (updated.error) throw new Error("Не удалось сохранить решение: " + updated.error.message);
         if (!updated.data) throw new Error("Заявка уже обработана или не найдена.");
+        const applicant = await db.from("profiles").select("telegram_id").eq("id", updated.data.user_id).maybeSingle();
+        if (applicant.data?.telegram_id) {
+          const message = decision === "approved"
+            ? "Ваша заявка «" + updated.data.song_title + "» исполнителя " + updated.data.artist + " одобрена для отбора SpringVision на United By Music."
+            : "Ваша заявка «" + updated.data.song_title + "» исполнителя " + updated.data.artist + " отклонена." +
+              (comment ? "\\nКомментарий организаторов: " + comment : "");
+          try { await sendTelegram(botToken, Number(applicant.data.telegram_id), message); }
+          catch { /* The user may not have started the bot. */ }
+        }
         await writeAudit("ubm_application_" + decision, "ubm_entry", entryId, { comment });
         return json({ ok: true, entry: updated.data });
       }
