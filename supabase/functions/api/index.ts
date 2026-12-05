@@ -1025,6 +1025,7 @@ ${link}
         if (finalists.error) throw new Error("Не удалось проверить финалистов.");
         if ((finalists.data || []).length !== 10) throw new Error("Перед запуском голосования нужно выбрать ровно десять финалистов.");
         if (Number(settings.current_round) > 0) {
+          if (!settings.results_published) throw new Error("Сначала опубликуй результаты предыдущего тура.");
           const previous = await getUbmStandings(Number(settings.current_round));
           const margin = previous.length > 1 ? Number(previous[0].points) - Number(previous[1].points) : 0;
           if (margin >= 100) throw new Error("Отрыв уже составляет не менее 100 баллов. Опубликуй победителя вместо дополнительного тура.");
