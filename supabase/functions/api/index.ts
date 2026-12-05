@@ -815,20 +815,26 @@ ${link}
       }
 
       case "public_ubm_entries": {
-        const result = await db.from("ubm_delegation_entries")
-          .select("slot,artist,song_title,performance_url,updated_at")
-          .order("slot", { ascending: true });
-        if (result.error) throw new Error("Не удалось получить заявки делегации UBM: " + result.error.message);
-        return json({ entries: result.data || [] });
+        const result = await db.from("ubm_entries")
+          .select("id,delegation_slot,artist,song_title,performance_url,status,updated_at")
+          .eq("entry_type", "delegation")
+          .in("status", ["approved", "finalist", "winner", "eliminated"])
+          .order("delegation_slot", { ascending: true });
+        if (result.error) throw new Error("Не удалось получить одобренные заявки делегации UBM: " + result.error.message);
+        return json({
+          entries: (result.data || []).map((entry: any) => ({
+            id: entry.id, slot: entry.delegation_slot, artist: entry.artist,
+            song_title: entry.song_title, performance_url: entry.performance_url,
+            status: entry.status, updated_at: entry.updated_at
+          }))
+        });
       }
-
-
       case "ubm_public_state": {
         const settings = await getUbmSettings();
         const [publicEntriesResult, myEntriesResult, ballotResult] = await Promise.all([
           db.from("ubm_entries")
             .select("id,entry_type,delegation_slot,artist,song_title,performance_url,status,created_at")
-            .in("status", ["approved", "finalist", "winner"])
+            .in("status", ["approved", "finalist", "winner", "eliminated"])
             .order("created_at", { ascending: true }),
           db.from("ubm_entries")
             .select("id,entry_type,delegation_slot,artist,song_title,performance_url,status,moderation_comment,created_at")
@@ -959,27 +965,32 @@ ${link}
         const comment = String(body.comment || "").trim().slice(0, 1000);
         if (!entryId || !["approved", "rejected"].includes(decision)) throw new Error("Некорректное решение по заявке.");
         const settings = await getUbmSettings();
-        if (settings.voting_open || settings.stage === "completed" || Number(settings.current_round) > 0) throw new Error("После запуска телеголосования модерация закрыта.");
+        if (settings.voting_open || settings.stage === "completed" || Number(settings.current_round) > 0) {
+          throw new Error("После запуска телеголосования модерация закрыта.");
+        }
         const updated = await db.from("ubm_entries").update({
           status: decision, moderation_comment: comment || null,
           reviewed_by: profile.id, reviewed_at: new Date().toISOString(), updated_at: new Date().toISOString()
-        }).eq("id", entryId).eq("entry_type", "community").eq("status", "pending")
-          .select("id,user_id,artist,song_title,status,moderation_comment").maybeSingle();
+        }).eq("id", entryId).in("entry_type", ["community", "delegation"]).eq("status", "pending")
+          .select("id,entry_type,delegation_slot,user_id,artist,song_title,status,moderation_comment").maybeSingle();
         if (updated.error) throw new Error("Не удалось сохранить решение: " + updated.error.message);
         if (!updated.data) throw new Error("Заявка уже обработана или не найдена.");
-        const applicant = await db.from("profiles").select("telegram_id").eq("id", updated.data.user_id).maybeSingle();
-        if (applicant.data?.telegram_id) {
-          const message = decision === "approved"
-            ? "Ваша заявка «" + updated.data.song_title + "» исполнителя " + updated.data.artist + " одобрена для отбора SpringVision на United By Music."
-            : "Ваша заявка «" + updated.data.song_title + "» исполнителя " + updated.data.artist + " отклонена." +
-              (comment ? "\nКомментарий организаторов: " + comment : "");
-          try { await sendTelegram(botToken, Number(applicant.data.telegram_id), message); }
-          catch { /* The user may not have started the bot. */ }
+        if (updated.data.user_id) {
+          const applicant = await db.from("profiles").select("telegram_id").eq("id", updated.data.user_id).maybeSingle();
+          if (applicant.data?.telegram_id) {
+            const message = decision === "approved"
+              ? "Ваша заявка «" + updated.data.song_title + "» исполнителя " + updated.data.artist + " одобрена для отбора SpringVision на United By Music."
+              : "Ваша заявка «" + updated.data.song_title + "» исполнителя " + updated.data.artist + " отклонена." +
+                (comment ? "\nКомментарий организаторов: " + comment : "");
+            try { await sendTelegram(botToken, Number(applicant.data.telegram_id), message); }
+            catch { /* The user may not have started the bot. */ }
+          }
         }
-        await writeAudit("ubm_application_" + decision, "ubm_entry", entryId, { comment });
+        await writeAudit("ubm_application_" + decision, "ubm_entry", entryId, {
+          comment, entry_type: updated.data.entry_type, delegation_slot: updated.data.delegation_slot
+        });
         return json({ ok: true, entry: updated.data });
       }
-
       case "admin_ubm_set_finalists": {
         requireAdmin();
         const ids = Array.isArray(body.entryIds) ? [...new Set(body.entryIds.map((id: any) => String(id)))].filter(Boolean) : [];
@@ -1815,13 +1826,29 @@ ${link}
 
       case "admin_list_ubm_entries": {
         requireAdmin();
-        const result = await db.from("ubm_delegation_entries")
-          .select("id,slot,artist,song_title,performance_url,updated_at")
-          .order("slot", { ascending: true });
-        if (result.error) throw new Error("Не удалось загрузить заявки UBM: " + result.error.message);
-        return json({ entries: result.data || [] });
+        const [slotsResult, unifiedResult] = await Promise.all([
+          db.from("ubm_delegation_entries")
+            .select("id,slot,artist,song_title,performance_url,updated_at")
+            .order("slot", { ascending: true }),
+          db.from("ubm_entries")
+            .select("id,delegation_slot,status,moderation_comment,reviewed_at")
+            .eq("entry_type", "delegation")
+        ]);
+        if (slotsResult.error || unifiedResult.error) throw new Error("Не удалось загрузить заявки UBM.");
+        const moderationBySlot = new Map((unifiedResult.data || []).map((entry: any) => [
+          Number(entry.delegation_slot), entry
+        ]));
+        return json({
+          entries: (slotsResult.data || []).map((entry: any) => {
+            const moderation = moderationBySlot.get(Number(entry.slot));
+            return {
+              ...entry, status: moderation?.status || "pending",
+              moderation_comment: moderation?.moderation_comment || null,
+              reviewed_at: moderation?.reviewed_at || null
+            };
+          })
+        });
       }
-
       case "admin_save_ubm_entry": {
         requireAdmin();
         const slot = Number(body.slot);
@@ -1841,12 +1868,11 @@ ${link}
           created_by: profile.id, updated_at: new Date().toISOString()
         }, { onConflict: "slot" }).select("id,slot,artist,song_title,performance_url,updated_at").single();
         if (saved.error) throw new Error("Не удалось сохранить заявку UBM: " + saved.error.message);
-        const unifiedExisting = await db.from("ubm_entries").select("status").eq("id", saved.data.id).maybeSingle();
-        const unifiedStatus = unifiedExisting.data?.status || "approved";
         const unified = await db.from("ubm_entries").upsert({
           id: saved.data.id, entry_type: "delegation", delegation_slot: slot, user_id: null,
           artist, song_title: songTitle, performance_url: parsedUrl.href,
-          status: unifiedStatus, updated_at: new Date().toISOString()
+          status: "pending", moderation_comment: null, reviewed_by: null, reviewed_at: null,
+          updated_at: new Date().toISOString()
         }, { onConflict: "id" });
         if (unified.error) throw new Error("Заявка сохранена в списке делегации, но не попала в общий список UBM: " + unified.error.message);
         await writeAudit("ubm_delegation_entry_saved", "ubm_delegation_entry", saved.data.id, {
