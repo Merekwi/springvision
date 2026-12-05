@@ -959,7 +959,7 @@ ${link}
         const comment = String(body.comment || "").trim().slice(0, 1000);
         if (!entryId || !["approved", "rejected"].includes(decision)) throw new Error("Некорректное решение по заявке.");
         const settings = await getUbmSettings();
-        if (settings.voting_open || settings.stage === "completed") throw new Error("Во время голосования модерация закрыта.");
+        if (settings.voting_open || settings.stage === "completed" || Number(settings.current_round) > 0) throw new Error("После запуска телеголосования модерация закрыта.");
         const updated = await db.from("ubm_entries").update({
           status: decision, moderation_comment: comment || null,
           reviewed_by: profile.id, reviewed_at: new Date().toISOString(), updated_at: new Date().toISOString()
@@ -976,8 +976,8 @@ ${link}
         const ids = Array.isArray(body.entryIds) ? [...new Set(body.entryIds.map((id: any) => String(id)))].filter(Boolean) : [];
         if (ids.length !== 10) throw new Error("Для второго тура выбери ровно десять финалистов.");
         const settings = await getUbmSettings();
-        if (settings.applications_open || settings.voting_open || settings.stage === "completed") {
-          throw new Error("Сначала закрой приём заявок и текущие голосования.");
+        if (settings.applications_open || settings.voting_open || settings.stage === "completed" || Number(settings.current_round) > 0) {
+          throw new Error("Выбор финалистов нельзя менять после запуска голосования.");
         }
         const selected = await db.from("ubm_entries").select("id")
           .in("id", ids).in("status", ["approved", "finalist", "eliminated"]);
