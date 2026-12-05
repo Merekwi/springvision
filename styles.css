@@ -1810,3 +1810,50 @@ body.ubm-page-body .ubm-rules-footer-card{margin-top:20px}
 @media(max-width:760px){
   body.ubm-page-body .ubm-page-topbar>a.button::after{content:"←";font-size:18px;line-height:1}
 }
+
+
+/* UBM application attachments and media previews */
+body.ubm-page-body .ubm-upload-grid{
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px;
+}
+body.ubm-page-body .ubm-upload-grid label,
+body.ubm-page-body .ubm-delegation-upload{
+  display:grid;align-content:start;gap:8px;min-width:0;padding:13px 14px;
+  border:1px dashed var(--line-strong);border-radius:13px;
+  background:var(--surface-2);color:var(--text-2);font-size:11px;font-weight:800;
+}
+body.ubm-page-body .ubm-upload-grid input[type="file"],
+body.ubm-page-body .ubm-delegation-upload input[type="file"]{
+  width:100%;min-width:0;padding:9px;border:1px solid var(--line);
+  border-radius:9px;background:var(--surface-inset);color:var(--text);font-size:10px;
+}
+body.ubm-page-body .ubm-upload-grid label small,
+body.ubm-page-body .ubm-delegation-upload small{
+  display:block;margin:0;color:var(--muted-2);font-size:9px;font-weight:500;line-height:1.55;
+}
+body.ubm-page-body .ubm-delegation-upload small a{color:var(--pink);font-weight:800;text-decoration:none}
+body.ubm-page-body .ubm-entry-media{
+  display:flex;flex:0 0 auto;flex-direction:column;align-items:flex-start;gap:7px;min-width:70px;
+}
+body.ubm-page-body .ubm-entry-media>a:first-child:not(.ubm-media-link){display:block;overflow:hidden;border-radius:11px}
+body.ubm-page-body .ubm-entry-photo{
+  display:block;width:72px;height:72px;object-fit:cover;border:1px solid var(--line);
+  border-radius:11px;background:var(--surface-inset);
+}
+body.ubm-page-body .ubm-media-link{
+  display:inline-flex;align-items:center;gap:4px;padding:5px 8px;
+  border:1px solid var(--line);border-radius:8px;background:var(--surface-inset);
+  color:var(--pink);font-size:9px;font-weight:800;text-decoration:none;white-space:nowrap;
+}
+body.ubm-page-body .ubm-media-link:hover{background:var(--surface-raised);text-decoration:none}
+body.ubm-page-body .ubm-admin-application .ubm-entry-media{max-width:90px}
+body.ubm-page-body .ubm-admin-application .ubm-entry-photo{width:64px;height:64px}
+body.ubm-page-body .ubm-vote-row .ubm-entry-photo{width:52px;height:52px}
+html[data-theme="dark"] body.ubm-page-body .ubm-upload-grid label,
+html[data-theme="dark"] body.ubm-page-body .ubm-delegation-upload{background:var(--surface-2);border-color:var(--line-strong)}
+@media(max-width:760px){
+  body.ubm-page-body .ubm-upload-grid{grid-template-columns:1fr}
+  body.ubm-page-body .ubm-entry-media{flex-direction:row;align-items:center;min-width:0}
+  body.ubm-page-body .ubm-entry-photo{width:58px;height:58px}
+  body.ubm-page-body .ubm-admin-application .ubm-entry-photo{width:52px;height:52px}
+}
