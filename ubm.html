@@ -15,7 +15,7 @@
       }
     } catch (_) {}
   </script>
-  <link rel="stylesheet" href="styles.css?v=20261205-ubm-media-1">
+  <link rel="stylesheet" href="styles.css?v=20261205-ubm-rounds-1">
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <script src="config.js?v=20261024-6"></script>
   <script src="api.js?v=20261129-archive-compact-2"></script>
@@ -51,7 +51,7 @@
           <div class="ubm-hero-copy">
             <div class="ubm-kicker">СПЕЦИАЛЬНЫЙ МУЗЫКАЛЬНЫЙ ОТБОР</div>
             <h2>Пять заявок. Два тура. <span>Одна победа.</span></h2>
-            <p>Пять заявок делегации SpringVision участвуют наравне с пользовательскими. После одобрения они сразу становятся видны всем и борются за десять мест в финале.</p>
+            <p>Делегация SpringVision после одобрения автоматически проходит во второй тур. В первом туре из пользовательских заявок выбираются десять финалистов. Во втором туре к ним присоединяются до пяти заявок делегации.</p>
           </div>
           <div class="ubm-emblem" aria-hidden="true">
             <span class="ubm-emblem-overline">SPRINGVISION</span><strong>UBM</strong>
@@ -61,7 +61,7 @@
         <div class="ubm-stat-row">
           <div><strong>05</strong><span>заявок делегации</span></div>
           <div><strong>02</strong><span>тура отбора</span></div>
-          <div><strong>10</strong><span>мест в финале</span></div>
+          <div><strong>15</strong><span>мест во втором туре</span></div>
           <div><strong>50</strong><span>баллов зрителям</span></div>
         </div>
       </div>
@@ -75,13 +75,13 @@
           <article class="ubm-round-card ubm-round-first">
             <div class="ubm-round-top"><span class="ubm-round-number">01</span><span class="ubm-round-tag">ПЕРВЫЙ ТУР</span></div>
             <h4>Отбор финалистов</h4>
-            <p>Мы рассмотрим все поступившие заявки, отсеем слабые варианты и выберем <strong>10 финалистов</strong>, которые продолжат борьбу.</p>
+            <p>В первом туре участвуют только пользовательские заявки. Организаторы выберут <strong>10 финалистов</strong>. Заявки делегации этот этап пропускают.</p>
             <div class="ubm-round-foot"><span>10</span><small>участников пройдут дальше</small></div>
           </article>
           <article class="ubm-round-card ubm-round-second">
             <div class="ubm-round-top"><span class="ubm-round-number">02</span><span class="ubm-round-tag">ВТОРОЙ ТУР</span></div>
             <h4>Борьба за первое место</h4>
-            <p>Десять финалистов соревнуются за победу. Победитель должен выиграть с отрывом <strong>не менее 100 баллов</strong>. Если такого отрыва нет, проводится дополнительный тур.</p>
+            <p>Десять финалистов первого тура и одобренные заявки делегации (до <strong>15 участников</strong> всего) соревнуются за победу. Победитель должен выиграть с отрывом <strong>не менее 100 баллов</strong>, иначе проводится дополнительный тур.</p>
             <div class="ubm-round-foot"><span>+100</span><small>баллов для победы</small></div>
           </article>
         </div>
@@ -89,10 +89,11 @@
         <div class="ubm-rule-grid">
           <article class="ubm-detail-card">
             <div class="ubm-card-kicker">01 · ПОДАЧА ЗАЯВОК</div>
-            <h4>Заявки на равных условиях</h4>
+            <h4>Два пути во второй тур</h4>
             <ul>
               <li>Каждая заявка должна соответствовать <a href="https://t.me/unitedbymusic04/14" target="_blank" rel="noopener noreferrer">официальным требованиям UBM ↗</a>.</li>
-              <li>Делегация SpringVision выдвигает <strong>5 заявок</strong>. Они проходят одобрение и участвуют в общем отборе наравне со всеми.</li>
+              <li>Делегация SpringVision выдвигает <strong>5 заявок</strong>. После одобрения каждая автоматически проходит во второй тур и не участвует в первом.</li>
+              <li>Из пользовательских заявок в первом туре выбираются <strong>10 финалистов</strong>. Во втором туре они соревнуются вместе с делегацией.</li>
               <li>Один человек может отправить не более <strong>3 заявок</strong>.</li>
             </ul>
           </article>
@@ -107,7 +108,7 @@
 
         <section class="ubm-delegation" aria-labelledby="ubmEntriesTitle">
           <div class="ubm-content-heading ubm-entries-heading">
-            <div><div class="eyebrow">НАША ДЕЛЕГАЦИЯ</div><h3 id="ubmEntriesTitle">Пять заявок делегации SpringVision</h3><p>Каждая заявка появится здесь и в общем списке участников сразу после одобрения организаторами.</p></div>
+            <div><div class="eyebrow">НАША ДЕЛЕГАЦИЯ</div><h3 id="ubmEntriesTitle">Пять заявок делегации SpringVision</h3><p>После одобрения организаторами заявка сразу попадает во второй тур. В первом туре делегация не участвует.</p></div>
             <span class="ubm-format-pill" id="ubmEntriesCount">Загружаем заявки…</span>
           </div>
           <div class="ubm-entry-progress" aria-hidden="true"><span id="ubmEntriesProgress"></span></div>
@@ -179,7 +180,7 @@
           <div class="ubm-admin-status" id="ubmAdminStatus">Загрузка состояния отбора…</div>
           <div class="ubm-admin-controls">
             <button type="button" class="button" id="ubmAdminToggleRegistration">Открыть приём заявок</button>
-            <button type="button" class="button button-ghost" id="ubmAdminOpenVoting">Открыть телеголосование</button>
+            <button type="button" class="button button-ghost" id="ubmAdminOpenVoting">Открыть второй тур</button>
             <button type="button" class="button button-ghost" id="ubmAdminCloseVoting" hidden>Закрыть телеголосование</button>
             <button type="button" class="button button-ghost" id="ubmAdminRefresh">Обновить данные</button>
           </div>
@@ -188,8 +189,8 @@
             <div id="ubmAdminApplications" class="ubm-admin-list"></div>
           </div>
           <div class="ubm-admin-block">
-            <div class="ubm-subheading-row"><h4>Выбор десяти финалистов</h4><span id="ubmFinalistCount">0 из 10</span></div>
-            <p class="ubm-admin-help">Отметь ровно десять одобренных заявок из общего списка. Заявки делегации SpringVision и участников имеют одинаковые условия и шансы.</p>
+            <div class="ubm-subheading-row"><h4>Первый тур · выбор 10 пользовательских финалистов</h4><span id="ubmFinalistCount">0 / 10 + 0 авто</span></div>
+            <p class="ubm-admin-help">Выбери ровно десять одобренных пользовательских заявок. Одобренные заявки делегации не участвуют в первом туре и автоматически добавляются ко второму.</p>
             <div id="ubmAdminFinalistChoices" class="ubm-finalist-choices"></div>
             <button type="button" class="button" id="ubmAdminSaveFinalists">Зафиксировать 10 финалистов</button>
           </div>
@@ -205,7 +206,7 @@
           </div>
           <div class="ubm-admin-block">
             <div class="ubm-subheading-row"><h4>Пять заявок делегации SpringVision</h4><span>Ручное управление</span></div>
-            <p class="ubm-admin-help">Заполненные заявки получают статус «На проверке». После одобрения они появляются у всех и участвуют в общем отборе без автоматического прохода или дополнительных привилегий.</p>
+            <p class="ubm-admin-help">Заполненные заявки получают статус «На проверке». После одобрения они автоматически становятся финалистами второго тура. В первом туре они не участвуют и никаких прав жюри не получают.</p>
             <div id="ubmAdminDelegationSlots" class="ubm-delegation-admin-grid"></div>
           </div>
         </section>
