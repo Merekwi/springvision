@@ -579,8 +579,8 @@
     try {
 
       if (section === 'ubm') {
-        showAdminDialog('Заявки делегации UBM', '<p class="admin-message">Заполни до пяти заявок SpringVision. Каждая карточка соответствует отдельному слоту на главной странице.</p><div id="ubmAdminEntries" class="ubm-admin-grid"></div>');
-        await loadAdminUbmEntries();
+        window.location.href = 'ubm.html#admin';
+        return;
       } else if (section === 'applications') {
 
         showAdminDialog('Модерация заявок',`<div class="admin-form-row"><label>Сезон<div class="season-select-wrap"><button type="button" id="adminAppSeasonTrigger" class="season-select-trigger" aria-expanded="false">Список сезонов… <span>⌄</span></button><div id="adminAppSeasonMenu" class="season-select-menu" hidden></div><select id="adminAppSeason" class="season-select-native" required aria-hidden="true" tabindex="-1"></select></div></label><button type="button" class="button button-small" id="loadAdminApps">Обновить</button></div><div class="admin-inline-actions"><button type="button" class="button button-ghost button-small" id="downloadRecaps">Скачать все рекапы ZIP</button></div><div id="adminApplicationsList" class="admin-applications-list"></div>`);
