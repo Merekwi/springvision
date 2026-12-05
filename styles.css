@@ -1803,3 +1803,10 @@ html[data-theme="dark"] body.ubm-page-body .ubm-round-number{background:#493441;
 @media(prefers-reduced-motion:reduce){
   body.ubm-page-body *,body.ubm-page-body *:before,body.ubm-page-body *:after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}
 }
+
+
+/* Small finishing touches for the dedicated UBM page. */
+body.ubm-page-body .ubm-rules-footer-card{margin-top:20px}
+@media(max-width:760px){
+  body.ubm-page-body .ubm-page-topbar>a.button::after{content:"←";font-size:18px;line-height:1}
+}
