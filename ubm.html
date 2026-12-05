@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#bacdb8">
+  <meta name="description" content="Отбор SpringVision на United By Music: правила, заявки делегации и зрительское голосование.">
+  <title>Отбор SpringVision на UBM</title>
+  <link rel="icon" type="image/svg+xml" href="assets/brand/springvision-mark.svg">
+  <script>
+    try {
+      if (localStorage.getItem('springvision-theme') === 'dark') {
+        document.documentElement.dataset.theme = 'dark';
+        document.querySelector('meta[name="theme-color"]')?.setAttribute('content', '#18251f');
+      }
+    } catch (_) {}
+  </script>
+  <link rel="stylesheet" href="styles.css?v=20261205-ubm-2">
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <script src="config.js?v=20261024-6"></script>
+  <script src="api.js?v=20261129-archive-compact-2"></script>
+  <script defer src="ubm-page.js?v=20261205-ubm-1"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar ubm-page-topbar">
+      <a class="brand" href="index.html#home" aria-label="SpringVision — главная">
+        <img class="brand-logo brand-logo-light" src="assets/brand/springvision-logo.svg" alt="">
+        <img class="brand-logo brand-logo-dark" src="assets/brand/springvision-logo-dark.svg" alt="">
+        <span>SpringVision<small>МУЗЫКА БЕЗ ГРАНИЦ</small></span>
+      </a>
+      <a class="button button-small" href="index.html#home">← На главную</a>
+      <button class="button button-small theme-toggle" id="themeToggle" type="button" aria-label="Включить тёмную тему" aria-pressed="false" title="Переключить тему">
+        <span class="theme-toggle-icon" aria-hidden="true">☾</span><span class="theme-toggle-label">Тёмная тема</span>
+      </button>
+    </header>
+
+    <main class="ubm-page-main">
+      <div class="ubm-page-heading">
+        <a class="ubm-page-back" href="index.html#home">← Вернуться на главную</a>
+        <div class="eyebrow"><span class="live-dot"></span> UNITED BY MUSIC · SPRINGVISION</div>
+        <h1>Сейчас идёт отбор <span>SpringVision на UBM</span></h1>
+        <p>На следующей неделе мы откроем регистрацию на наш отбор. Здесь собраны правила, состав делегации и порядок зрительского голосования.</p>
+      </div>
+
+      <div class="ubm-hero">
+        <div class="ubm-hero-top">
+          <span class="ubm-live"><i aria-hidden="true"></i> ОТБОР SPRINGVISION</span>
+          <span class="ubm-hero-edition">UNITED BY MUSIC</span>
+        </div>
+        <div class="ubm-hero-main">
+          <div class="ubm-hero-copy">
+            <div class="ubm-kicker">СПЕЦИАЛЬНЫЙ МУЗЫКАЛЬНЫЙ ОТБОР</div>
+            <h2>Пять заявок. Два тура. <span>Одна победа.</span></h2>
+            <p>Делегация SpringVision выдвинет пять заявок. Зрители выберут фаворитов, а финалисты поборются за право представить нас на United By Music.</p>
+          </div>
+          <div class="ubm-emblem" aria-hidden="true">
+            <span class="ubm-emblem-overline">SPRINGVISION</span><strong>UBM</strong>
+            <span class="ubm-emblem-heart">♡</span><small>UNITED BY MUSIC</small>
+          </div>
+        </div>
+        <div class="ubm-stat-row">
+          <div><strong>05</strong><span>заявок делегации</span></div>
+          <div><strong>02</strong><span>тура отбора</span></div>
+          <div><strong>10</strong><span>мест в финале</span></div>
+          <div><strong>50</strong><span>баллов зрителям</span></div>
+        </div>
+      </div>
+
+      <div class="ubm-content">
+        <div class="ubm-content-heading">
+          <div><div class="eyebrow">ПРАВИЛА ОТБОРА</div><h3>Два тура. Одна победная заявка.</h3></div>
+          <span class="ubm-format-pill">ФОРМАТ · 2 ТУРА</span>
+        </div>
+        <div class="ubm-round-grid">
+          <article class="ubm-round-card ubm-round-first">
+            <div class="ubm-round-top"><span class="ubm-round-number">01</span><span class="ubm-round-tag">ПЕРВЫЙ ТУР</span></div>
+            <h4>Отбор финалистов</h4>
+            <p>Мы рассмотрим все поступившие заявки, отсеем слабые варианты и выберем <strong>10 финалистов</strong>, которые продолжат борьбу.</p>
+            <div class="ubm-round-foot"><span>10</span><small>участников пройдут дальше</small></div>
+          </article>
+          <article class="ubm-round-card ubm-round-second">
+            <div class="ubm-round-top"><span class="ubm-round-number">02</span><span class="ubm-round-tag">ВТОРОЙ ТУР</span></div>
+            <h4>Борьба за первое место</h4>
+            <p>Десять финалистов соревнуются за победу. Победитель должен выиграть с отрывом <strong>не менее 100 баллов</strong>. Если такого отрыва нет, проводится дополнительный тур.</p>
+            <div class="ubm-round-foot"><span>+100</span><small>баллов для победы</small></div>
+          </article>
+        </div>
+
+        <div class="ubm-rule-grid">
+          <article class="ubm-detail-card">
+            <div class="ubm-card-kicker">01 · ПОДАЧА ЗАЯВОК</div>
+            <h4>Кто может участвовать?</h4>
+            <ul>
+              <li>Каждая заявка должна соответствовать <a href="https://t.me/unitedbymusic04/14" target="_blank" rel="noopener noreferrer">официальным требованиям UBM ↗</a>.</li>
+              <li>Делегация SpringVision самостоятельно выдвигает <strong>5 заявок</strong>.</li>
+              <li>Один человек может отправить не более <strong>3 заявок</strong>.</li>
+            </ul>
+          </article>
+          <article class="ubm-detail-card ubm-vote-card">
+            <div class="ubm-card-kicker">02 · ЗРИТЕЛЬСКОЕ ГОЛОСОВАНИЕ</div>
+            <h4>Твой голос решает</h4>
+            <div class="ubm-vote-budget"><strong>50</strong><span>баллов на одного зрителя</span></div>
+            <p>Голосование проводится только среди зрителей. Распредели все 50 баллов между заявками, но не более <strong>20 баллов на одну заявку</strong>.</p>
+            <div class="ubm-vote-limit"><span>Лимит на одну заявку</span><strong>20 баллов</strong></div>
+          </article>
+        </div>
+
+        <section class="ubm-delegation" aria-labelledby="ubmEntriesTitle">
+          <div class="ubm-content-heading ubm-entries-heading">
+            <div><div class="eyebrow">НАША ДЕЛЕГАЦИЯ</div><h3 id="ubmEntriesTitle">Пять заявок SpringVision</h3><p>Состав делегации будет опубликован здесь организаторами.</p></div>
+            <span class="ubm-format-pill" id="ubmEntriesCount">Загружаем заявки…</span>
+          </div>
+          <div class="ubm-entry-progress" aria-hidden="true"><span id="ubmEntriesProgress"></span></div>
+          <div class="ubm-entry-grid" id="ubmEntries" aria-live="polite">
+            <article class="ubm-entry-card is-empty"><span class="ubm-entry-number">ЗАЯВКА 01</span><strong>Заявка готовится</strong><small>Делегация добавит её сюда</small></article>
+            <article class="ubm-entry-card is-empty"><span class="ubm-entry-number">ЗАЯВКА 02</span><strong>Заявка готовится</strong><small>Делегация добавит её сюда</small></article>
+            <article class="ubm-entry-card is-empty"><span class="ubm-entry-number">ЗАЯВКА 03</span><strong>Заявка готовится</strong><small>Делегация добавит её сюда</small></article>
+            <article class="ubm-entry-card is-empty"><span class="ubm-entry-number">ЗАЯВКА 04</span><strong>Заявка готовится</strong><small>Делегация добавит её сюда</small></article>
+            <article class="ubm-entry-card is-empty"><span class="ubm-entry-number">ЗАЯВКА 05</span><strong>Заявка готовится</strong><small>Делегация добавит её сюда</small></article>
+          </div>
+        </section>
+
+        <div class="ubm-detail-card" style="margin-top:16px">
+          <div class="ubm-card-kicker">ПЕРЕД УЧАСТИЕМ</div>
+          <h4>Изучи требования United By Music</h4>
+          <p>Перед отправкой заявки обязательно проверь ограничения и условия организаторов UBM.</p>
+          <p style="margin-top:12px"><a href="https://t.me/unitedbymusic04/14" target="_blank" rel="noopener noreferrer">Открыть официальные правила UBM ↗</a></p>
+        </div>
+      </div>
+    </main>
+
+    <footer class="ubm-page-footer">
+      <span>SpringVision · Музыка без границ</span>
+      <a href="index.html#home">На главную ↑</a>
+    </footer>
+  </div>
+</body>
+</html>
