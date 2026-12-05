@@ -1856,6 +1856,10 @@ ${link}
         const songTitle = String(body.songTitle || "").trim();
         const performanceUrl = String(body.performanceUrl || "").trim();
         if (!Number.isInteger(slot) || slot < 1 || slot > 5) throw new Error("Выберите один из пяти слотов делегации.");
+        const settings = await getUbmSettings();
+        if (settings.voting_open || settings.stage === "completed" || Number(settings.current_round) > 0) {
+          throw new Error("После запуска телеголосования нельзя менять заявки делегации.");
+        }
         if (!artist || artist.length > 120) throw new Error("Имя исполнителя должно содержать от 1 до 120 символов.");
         if (!songTitle || songTitle.length > 160) throw new Error("Название песни должно содержать от 1 до 160 символов.");
         if (!performanceUrl || performanceUrl.length > 2048) throw new Error("Укажите ссылку на песню длиной не более 2048 символов.");
