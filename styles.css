@@ -1359,7 +1359,7 @@ html[data-theme="dark"] .ubm-page-heading h1{color:var(--text)}
 .ubm-subheading-row>span{color:var(--muted);font-size:10px}
 .ubm-admin-list,.ubm-candidate-grid,.ubm-results-list,.ubm-vote-list{display:grid;gap:10px}
 .ubm-candidate-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
-.ubm-candidate-card,.ubm-admin-application,.ubm-vote-row,.ubm-result-row{display:flex;align-items:center;gap:13px;min-width:0;padding:14px;border:1px solid var(--line);border-radius:15px;background:var(--card)}
+.ubm-candidate-card,.ubm-admin-application,.ubm-vote-row,.ubm-result-row{display:flex;align-items:center;gap:13px;min-width:0;padding:14px;border:1px solid var(--line);border-radius:15px;background:var(--surface-card,var(--surface-2))}
 .ubm-candidate-copy,.ubm-admin-app-copy,.ubm-vote-copy,.ubm-result-copy{display:grid;gap:4px;min-width:0;flex:1}
 .ubm-candidate-copy strong,.ubm-admin-app-copy strong,.ubm-vote-copy strong,.ubm-result-copy strong{color:var(--text);font-size:13px;overflow-wrap:anywhere}
 .ubm-candidate-copy small,.ubm-admin-app-copy small,.ubm-vote-copy small,.ubm-result-copy small{color:var(--muted);font-size:10px;overflow-wrap:anywhere}
