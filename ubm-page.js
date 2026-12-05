@@ -393,6 +393,8 @@
       input.type = 'checkbox';
       input.value = entry.id;
       input.checked = entry.status === 'finalist';
+      const settings = state.admin?.settings || {};
+      input.disabled = Boolean(settings.applications_open || settings.voting_open || Number(settings.current_round) > 0 || settings.stage === 'completed');
       input.addEventListener('change', updateFinalistCount);
       const copy = document.createElement('span');
       copy.textContent = entry.artist + ' — ' + entry.song_title + (entry.entry_type === 'delegation' ? ' · SpringVision' : '');
@@ -405,7 +407,9 @@
   const updateFinalistCount = () => {
     const count = document.querySelectorAll('#ubmAdminFinalistChoices input:checked').length;
     $('#ubmFinalistCount').textContent = count + ' из 10';
-    $('#ubmAdminSaveFinalists').disabled = count !== 10 || state.busy;
+    const settings = state.admin?.settings || {};
+    const locked = Boolean(settings.applications_open || settings.voting_open || Number(settings.current_round) > 0 || settings.stage === 'completed');
+    $('#ubmAdminSaveFinalists').disabled = count !== 10 || state.busy || locked;
   };
 
   const renderAdminControls = (data) => {
