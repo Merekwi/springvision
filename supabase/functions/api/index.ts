@@ -851,19 +851,29 @@ ${link}
         });
       }
       case "ubm_poll_state": {
-        const [settingsResult, songsResult, ownVoteResult, votesResult] = await Promise.all([
+        const [settingsResult, songsResult, ownVoteResult] = await Promise.all([
           db.from("ubm_poll_settings").select("voting_open,opened_at,closed_at").eq("singleton", true).maybeSingle(),
           db.from("ubm_poll_songs").select("id,slot,artist,song_title,performance_url,recap_storage_path,recap_stream_uid,performer_photo_storage_path").order("slot", { ascending: true }),
-          db.from("ubm_poll_votes").select("song_id").eq("voter_id", profile.id).maybeSingle(),
-          db.from("ubm_poll_votes").select("song_id,voter_id")
+          db.from("ubm_poll_votes").select("song_id").eq("voter_id", profile.id).maybeSingle()
         ]);
         if (settingsResult.error || !settingsResult.data) {
           throw new Error("Не удалось загрузить настройки нового голосования UBM.");
         }
-        if (songsResult.error || ownVoteResult.error || votesResult.error) {
-          throw new Error("Не удалось загрузить песни и результаты UBM.");
+        if (songsResult.error || ownVoteResult.error) {
+          throw new Error("Не удалось загрузить песни и ваш голос UBM.");
         }
-        const votes = votesResult.data || [];
+
+        const settings = settingsResult.data;
+        // Interim totals are returned only to administrators. Everyone may see the final
+        // tally after voting closes, but participants cannot inspect a live count.
+        const canViewResults = isAdmin || !Boolean(settings.voting_open);
+        let votes: any[] = [];
+        if (canViewResults) {
+          const votesResult = await db.from("ubm_poll_votes").select("song_id");
+          if (votesResult.error) throw new Error("Не удалось загрузить результаты голосования UBM.");
+          votes = votesResult.data || [];
+        }
+
         const counts = new Map<string, number>();
         for (const vote of votes) {
           const key = String(vote.song_id);
@@ -880,10 +890,10 @@ ${link}
             recap_url: recap.data?.signedUrl || null,
             recap_player_url: song.recap_stream_uid ? "https://iframe.videodelivery.net/" + song.recap_stream_uid : null,
             performer_photo_url: photo.data?.signedUrl || null,
-            vote_count: counts.get(String(song.id)) || 0
+            vote_count: canViewResults ? (counts.get(String(song.id)) || 0) : null
           };
         }));
-        const settings = settingsResult.data;
+
         return json({
           settings: {
             voting_open: Boolean(settings.voting_open),
@@ -892,11 +902,12 @@ ${link}
             closed_at: settings.closed_at
           },
           songs,
-          total_votes: votes.length,
+          total_votes: canViewResults ? votes.length : null,
           already_voted: Boolean(ownVoteResult.data),
           my_vote_song_id: ownVoteResult.data?.song_id || null,
-          can_edit_tracks: votes.length === 0 && !settings.voting_open,
-          isAdmin
+          can_edit_tracks: isAdmin && votes.length === 0 && !settings.voting_open,
+          isAdmin,
+          can_view_results: canViewResults
         });
       }
 
