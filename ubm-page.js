@@ -503,6 +503,7 @@
       setFeedback('ubmAdminFeedback', error.message || 'Не удалось проверить Cloudflare Stream.', 'error');
     } finally {
       state.busy = false;
+      setBusy(button, false);
       if (state.data) renderAdmin(state.data);
     }
   });
