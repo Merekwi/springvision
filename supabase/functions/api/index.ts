@@ -850,6 +850,140 @@ ${link}
           }))
         });
       }
+      case "ubm_poll_state": {
+        const [settingsResult, songsResult, ownVoteResult, votesResult] = await Promise.all([
+          db.from("ubm_poll_settings").select("voting_open,opened_at,closed_at").eq("singleton", true).maybeSingle(),
+          db.from("ubm_poll_songs").select("id,slot,artist,song_title,performance_url").order("slot", { ascending: true }),
+          db.from("ubm_poll_votes").select("song_id").eq("voter_id", profile.id).maybeSingle(),
+          db.from("ubm_poll_votes").select("song_id,voter_id")
+        ]);
+        if (settingsResult.error || !settingsResult.data) {
+          throw new Error("Не удалось загрузить настройки нового голосования UBM.");
+        }
+        if (songsResult.error || ownVoteResult.error || votesResult.error) {
+          throw new Error("Не удалось загрузить песни и результаты UBM.");
+        }
+        const votes = votesResult.data || [];
+        const counts = new Map<string, number>();
+        for (const vote of votes) {
+          const key = String(vote.song_id);
+          counts.set(key, (counts.get(key) || 0) + 1);
+        }
+        const songs = (songsResult.data || []).map((song: any) => ({
+          ...song,
+          vote_count: counts.get(String(song.id)) || 0
+        }));
+        const settings = settingsResult.data;
+        return json({
+          settings: {
+            voting_open: Boolean(settings.voting_open),
+            has_opened: Boolean(settings.opened_at),
+            opened_at: settings.opened_at,
+            closed_at: settings.closed_at
+          },
+          songs,
+          total_votes: votes.length,
+          already_voted: Boolean(ownVoteResult.data),
+          my_vote_song_id: ownVoteResult.data?.song_id || null,
+          can_edit_tracks: votes.length === 0 && !settings.voting_open,
+          isAdmin
+        });
+      }
+
+      case "ubm_poll_vote": {
+        const songId = String(body.songId || "").trim();
+        if (!songId) throw new Error("Выбери одну из трёх песен.");
+        const settingsResult = await db.from("ubm_poll_settings")
+          .select("voting_open").eq("singleton", true).maybeSingle();
+        if (settingsResult.error || !settingsResult.data) throw new Error("Не удалось проверить статус голосования.");
+        if (!settingsResult.data.voting_open) throw new Error("Голосование сейчас закрыто.");
+        const [songsResult, existingVote] = await Promise.all([
+          db.from("ubm_poll_songs").select("id").eq("id", songId).maybeSingle(),
+          db.from("ubm_poll_votes").select("id").eq("voter_id", profile.id).maybeSingle()
+        ]);
+        if (songsResult.error || !songsResult.data) throw new Error("Выбранная песня не найдена в этом голосовании.");
+        if (existingVote.error) throw new Error("Не удалось проверить, голосовал ли ты раньше.");
+        if (existingVote.data) throw new Error("Ты уже отдал свой голос. Повторное голосование невозможно.");
+        const saved = await db.from("ubm_poll_votes")
+          .insert({ voter_id: profile.id, song_id: songId }).select("id").single();
+        if (saved.error) {
+          if (saved.error.code === "23505") throw new Error("Твой голос уже был принят. Повторно проголосовать нельзя.");
+          throw new Error("Не удалось сохранить голос: " + saved.error.message);
+        }
+        await writeAudit("ubm_poll_vote_submitted", "ubm_poll", songId);
+        return json({ ok: true });
+      }
+
+      case "admin_ubm_poll_save_tracks": {
+        requireAdmin();
+        const rawSongs = body.songs as Array<Record<string, unknown>>;
+        if (!Array.isArray(rawSongs) || rawSongs.length !== 3) {
+          throw new Error("Нужно заполнить ровно три песни.");
+        }
+        const songs = rawSongs.map((song, index) => {
+          const artist = String(song.artist || "").trim();
+          const songTitle = String(song.song_title || song.songTitle || "").trim();
+          const performanceUrl = String(song.performance_url || song.performanceUrl || "").trim();
+          if (!artist || artist.length > 120) throw new Error("Для песни №" + (index + 1) + " укажи исполнителя (до 120 символов).");
+          if (!songTitle || songTitle.length > 160) throw new Error("Для песни №" + (index + 1) + " укажи название (до 160 символов).");
+          let parsedUrl: URL;
+          try { parsedUrl = new URL(performanceUrl); }
+          catch { throw new Error("Для песни №" + (index + 1) + " укажи корректную ссылку."); }
+          if (parsedUrl.protocol !== "https:") throw new Error("Ссылка на песню №" + (index + 1) + " должна начинаться с https://.");
+          return {
+            slot: index + 1,
+            artist,
+            song_title: songTitle,
+            performance_url: parsedUrl.toString(),
+            updated_at: new Date().toISOString()
+          };
+        });
+        const settingsResult = await db.from("ubm_poll_settings")
+          .select("voting_open").eq("singleton", true).maybeSingle();
+        if (settingsResult.error || !settingsResult.data) throw new Error("Не удалось проверить настройки голосования.");
+        if (settingsResult.data.voting_open) throw new Error("Сначала закрой голосование, прежде чем менять песни.");
+        const voteCount = await db.from("ubm_poll_votes").select("id", { count: "exact", head: true });
+        if (voteCount.error) throw new Error("Не удалось проверить наличие голосов.");
+        if (Number(voteCount.count || 0) > 0) {
+          throw new Error("После первого голоса менять список песен нельзя, чтобы не исказить результаты.");
+        }
+        const saved = await db.from("ubm_poll_songs").upsert(songs, { onConflict: "slot" })
+          .select("id,slot,artist,song_title,performance_url").order("slot", { ascending: true });
+        if (saved.error || (saved.data || []).length !== 3) {
+          throw new Error("Не удалось сохранить все три песни: " + (saved.error?.message || "неполный список"));
+        }
+        await writeAudit("ubm_poll_tracks_saved", "ubm_poll", "1", {
+          songs: saved.data.map((song: any) => ({ slot: song.slot, artist: song.artist, song_title: song.song_title }))
+        });
+        return json({ ok: true, songs: saved.data });
+      }
+
+      case "admin_ubm_poll_toggle": {
+        requireAdmin();
+        const open = body.open === true;
+        const settingsResult = await db.from("ubm_poll_settings")
+          .select("voting_open,opened_at,closed_at").eq("singleton", true).maybeSingle();
+        if (settingsResult.error || !settingsResult.data) throw new Error("Не удалось загрузить настройки голосования.");
+        const settings = settingsResult.data;
+        if (open && !settings.voting_open) {
+          const songsResult = await db.from("ubm_poll_songs").select("id,slot");
+          if (songsResult.error || (songsResult.data || []).length !== 3) {
+            throw new Error("Перед запуском заполни все три песни в панели администратора.");
+          }
+        }
+        if (Boolean(settings.voting_open) === open) return json({ ok: true, voting_open: open });
+        const now = new Date().toISOString();
+        const updated = await db.from("ubm_poll_settings").update({
+          voting_open: open,
+          opened_at: open ? (settings.opened_at || now) : settings.opened_at,
+          closed_at: open ? null : now,
+          updated_at: now
+        }).eq("singleton", true).select("voting_open,opened_at,closed_at").single();
+        if (updated.error) throw new Error("Не удалось изменить статус голосования: " + updated.error.message);
+        await writeAudit(open ? "ubm_poll_opened" : "ubm_poll_closed", "ubm_poll", "1");
+        return json({ ok: true, ...updated.data });
+      }
+
       case "ubm_public_state": {
         const settings = await getUbmSettings();
         const [publicEntriesResult, myEntriesResult, ballotResult] = await Promise.all([
