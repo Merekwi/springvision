@@ -1942,3 +1942,17 @@ html[data-theme="dark"] body.ubm-page-body .ubm-finalist-choice.is-auto-finalist
 .ubm-poll-track-editor small{display:block;color:var(--muted);font-size:9px;font-weight:500;margin-top:3px}
 
 .ubm-poll-track-recap-player{display:block;width:100%;aspect-ratio:16/9;min-height:180px;border:0;border-radius:13px;margin-top:12px;background:#111}
+
+.ubm-recap-toggle{
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  width:100%;margin-top:13px;padding:11px 14px;border:1px solid var(--line-strong);
+  border-radius:11px;background:var(--surface-feature);color:var(--pink);
+  font:inherit;font-size:11px;font-weight:850;cursor:pointer;
+  transition:background .18s ease,border-color .18s ease,transform .18s ease;
+}
+.ubm-recap-toggle:hover{background:var(--surface-raised);border-color:var(--pink)}
+.ubm-recap-toggle:active{transform:translateY(1px)}
+.ubm-recap-toggle:focus-visible{outline:2px solid var(--pink);outline-offset:3px}
+.ubm-recap-container:empty{display:none}
+.ubm-recap-container .ubm-poll-track-recap-player,
+.ubm-recap-container .ubm-poll-track-recap{margin-top:10px}
