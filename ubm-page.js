@@ -394,8 +394,15 @@
     if (!head.ok) throw new Error('Cloudflare не подтвердил resumable-загрузку (HTTP ' + head.status + ').');
     let offset = Number(head.headers.get('Upload-Offset') || 0);
     const chunkSize = 50 * 1024 * 1024;
+    const minChunkSize = 5 * 1024 * 1024;
+    const alignment = 256 * 1024;
     while (offset < file.size) {
-      const chunk = file.slice(offset, Math.min(offset + chunkSize, file.size));
+      const remaining = file.size - offset;
+      let nextSize = Math.min(chunkSize, remaining);
+      if (remaining > chunkSize && remaining - nextSize < minChunkSize) {
+        nextSize = Math.floor((remaining - minChunkSize) / alignment) * alignment;
+      }
+      const chunk = file.slice(offset, offset + nextSize);
       const response = await fetch(uploadUrl, {
         method: 'PATCH',
         headers: {
