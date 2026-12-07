@@ -853,7 +853,7 @@ ${link}
       case "ubm_poll_state": {
         const [settingsResult, songsResult, ownVoteResult, votesResult] = await Promise.all([
           db.from("ubm_poll_settings").select("voting_open,opened_at,closed_at").eq("singleton", true).maybeSingle(),
-          db.from("ubm_poll_songs").select("id,slot,artist,song_title,performance_url").order("slot", { ascending: true }),
+          db.from("ubm_poll_songs").select("id,slot,artist,song_title,performance_url,recap_storage_path,performer_photo_storage_path").order("slot", { ascending: true }),
           db.from("ubm_poll_votes").select("song_id").eq("voter_id", profile.id).maybeSingle(),
           db.from("ubm_poll_votes").select("song_id,voter_id")
         ]);
@@ -869,9 +869,18 @@ ${link}
           const key = String(vote.song_id);
           counts.set(key, (counts.get(key) || 0) + 1);
         }
-        const songs = (songsResult.data || []).map((song: any) => ({
-          ...song,
-          vote_count: counts.get(String(song.id)) || 0
+        const songs = await Promise.all((songsResult.data || []).map(async (song: any) => {
+          const [recap, photo] = await Promise.all([
+            song.recap_storage_path ? db.storage.from(BUCKET).createSignedUrl(song.recap_storage_path, 3600) : Promise.resolve({ data: null }),
+            song.performer_photo_storage_path ? db.storage.from(BUCKET).createSignedUrl(song.performer_photo_storage_path, 3600) : Promise.resolve({ data: null })
+          ]);
+          return {
+            id: song.id, slot: song.slot, artist: song.artist, song_title: song.song_title,
+            performance_url: song.performance_url,
+            recap_url: recap.data?.signedUrl || null,
+            performer_photo_url: photo.data?.signedUrl || null,
+            vote_count: counts.get(String(song.id)) || 0
+          };
         }));
         const settings = settingsResult.data;
         return json({
@@ -916,46 +925,72 @@ ${link}
 
       case "admin_ubm_poll_save_tracks": {
         requireAdmin();
-        const rawSongs = body.songs as Array<Record<string, unknown>>;
-        if (!Array.isArray(rawSongs) || rawSongs.length !== 3) {
-          throw new Error("Нужно заполнить ровно три песни.");
-        }
-        const songs = rawSongs.map((song, index) => {
-          const artist = String(song.artist || "").trim();
-          const songTitle = String(song.song_title || song.songTitle || "").trim();
-          const performanceUrl = String(song.performance_url || song.performanceUrl || "").trim();
-          if (!artist || artist.length > 120) throw new Error("Для песни №" + (index + 1) + " укажи исполнителя (до 120 символов).");
-          if (!songTitle || songTitle.length > 160) throw new Error("Для песни №" + (index + 1) + " укажи название (до 160 символов).");
-          let parsedUrl: URL;
-          try { parsedUrl = new URL(performanceUrl); }
-          catch { throw new Error("Для песни №" + (index + 1) + " укажи корректную ссылку."); }
-          if (parsedUrl.protocol !== "https:") throw new Error("Ссылка на песню №" + (index + 1) + " должна начинаться с https://.");
-          return {
-            slot: index + 1,
-            artist,
-            song_title: songTitle,
-            performance_url: parsedUrl.toString(),
-            updated_at: new Date().toISOString()
-          };
-        });
-        const settingsResult = await db.from("ubm_poll_settings")
-          .select("voting_open").eq("singleton", true).maybeSingle();
+        const rawSongs = JSON.parse(String(body.songs || "[]")) as Array<Record<string, unknown>>;
+        if (!Array.isArray(rawSongs) || rawSongs.length !== 3) throw new Error("Нужно заполнить ровно три песни.");
+        const settingsResult = await db.from("ubm_poll_settings").select("voting_open").eq("singleton", true).maybeSingle();
         if (settingsResult.error || !settingsResult.data) throw new Error("Не удалось проверить настройки голосования.");
         if (settingsResult.data.voting_open) throw new Error("Сначала закрой голосование, прежде чем менять песни.");
         const voteCount = await db.from("ubm_poll_votes").select("id", { count: "exact", head: true });
         if (voteCount.error) throw new Error("Не удалось проверить наличие голосов.");
-        if (Number(voteCount.count || 0) > 0) {
-          throw new Error("После первого голоса менять список песен нельзя, чтобы не исказить результаты.");
+        if (Number(voteCount.count || 0) > 0) throw new Error("После первого голоса менять список песен нельзя, чтобы не исказить результаты.");
+        const existing = await db.from("ubm_poll_songs").select("slot,recap_storage_path,performer_photo_storage_path");
+        if (existing.error) throw new Error("Не удалось загрузить текущие вложения.");
+        const existingBySlot = new Map((existing.data || []).map((row: any) => [Number(row.slot), row]));
+        const uploadsToDelete: string[] = [];
+        const songs = [];
+        for (let index = 0; index < 3; index++) {
+          const raw = rawSongs[index] || {};
+          const slot = index + 1;
+          const artist = String(raw.artist || "").trim();
+          const songTitle = String(raw.song_title || raw.songTitle || "").trim();
+          const performanceUrl = String(raw.performance_url || raw.performanceUrl || "").trim();
+          if (!artist || artist.length > 120) throw new Error("Для песни №" + slot + " укажи исполнителя (до 120 символов).");
+          if (!songTitle || songTitle.length > 160) throw new Error("Для песни №" + slot + " укажи название (до 160 символов).");
+          let parsedUrl: URL;
+          try { parsedUrl = new URL(performanceUrl); } catch { throw new Error("Для песни №" + slot + " укажи корректную ссылку."); }
+          if (parsedUrl.protocol !== "https:") throw new Error("Ссылка на песню №" + slot + " должна начинаться с https://.");
+          const old = existingBySlot.get(slot) as any;
+          let recapPath = old?.recap_storage_path || null;
+          let photoPath = old?.performer_photo_storage_path || null;
+          const recap = form?.get("recap" + slot);
+          const photo = form?.get("photo" + slot);
+          if (recap instanceof File && recap.size) {
+            const types: Record<string,string> = { "video/mp4":"mp4", "video/webm":"webm", "video/quicktime":"mov" };
+            if (!types[recap.type] || recap.size > 50 * 1024 * 1024) throw new Error("Рекап №" + slot + ": MP4, WebM или MOV, до 50 МБ.");
+            const path = "ubm/poll/recaps/" + slot + "/" + crypto.randomUUID() + "." + types[recap.type];
+            const uploaded = await db.storage.from(BUCKET).upload(path, recap, { contentType: recap.type, upsert: false });
+            if (uploaded.error) throw new Error("Не удалось загрузить рекап №" + slot + ": " + uploaded.error.message);
+            if (recapPath) uploadsToDelete.push(recapPath);
+            recapPath = path;
+          }
+          if (photo instanceof File && photo.size) {
+            const types: Record<string,string> = { "image/jpeg":"jpg", "image/png":"png", "image/webp":"webp" };
+            if (!types[photo.type] || photo.size > 10 * 1024 * 1024) throw new Error("Фото №" + slot + ": JPG, PNG или WebP, до 10 МБ.");
+            const path = "ubm/poll/photos/" + slot + "/" + crypto.randomUUID() + "." + types[photo.type];
+            const uploaded = await db.storage.from(BUCKET).upload(path, photo, { contentType: photo.type, upsert: false });
+            if (uploaded.error) throw new Error("Не удалось загрузить фото №" + slot + ": " + uploaded.error.message);
+            if (photoPath) uploadsToDelete.push(photoPath);
+            photoPath = path;
+          }
+          songs.push({
+            slot, artist, song_title: songTitle, performance_url: parsedUrl.toString(),
+            recap_storage_path: recapPath, performer_photo_storage_path: photoPath,
+            updated_at: new Date().toISOString()
+          });
         }
         const saved = await db.from("ubm_poll_songs").upsert(songs, { onConflict: "slot" })
-          .select("id,slot,artist,song_title,performance_url").order("slot", { ascending: true });
-        if (saved.error || (saved.data || []).length !== 3) {
-          throw new Error("Не удалось сохранить все три песни: " + (saved.error?.message || "неполный список"));
-        }
+          .select("id,slot,artist,song_title,performance_url,recap_storage_path,performer_photo_storage_path").order("slot", { ascending: true });
+        if (saved.error || (saved.data || []).length !== 3) throw new Error("Не удалось сохранить все три песни: " + (saved.error?.message || "неполный список"));
+        if (uploadsToDelete.length) await db.storage.from(BUCKET).remove(uploadsToDelete);
+        const safeSongs = (saved.data || []).map((song: any) => ({
+          id: song.id, slot: song.slot, artist: song.artist, song_title: song.song_title,
+          performance_url: song.performance_url,
+          recap_url: null, performer_photo_url: null
+        }));
         await writeAudit("ubm_poll_tracks_saved", "ubm_poll", "1", {
           songs: saved.data.map((song: any) => ({ slot: song.slot, artist: song.artist, song_title: song.song_title }))
         });
-        return json({ ok: true, songs: saved.data });
+        return json({ ok: true, songs: safeSongs });
       }
 
       case "admin_ubm_poll_toggle": {
