@@ -956,7 +956,7 @@ ${link}
           const photo = form?.get("photo" + slot);
           if (recap instanceof File && recap.size) {
             const types: Record<string,string> = { "video/mp4":"mp4", "video/webm":"webm", "video/quicktime":"mov" };
-            if (!types[recap.type] || recap.size > 50 * 1024 * 1024) throw new Error("Рекап №" + slot + ": MP4, WebM или MOV, до 50 МБ.");
+            if (!types[recap.type]) throw new Error("Рекап №" + slot + ": используй MP4, WebM или MOV.");
             const path = "ubm/poll/recaps/" + slot + "/" + crypto.randomUUID() + "." + types[recap.type];
             const uploaded = await db.storage.from(BUCKET).upload(path, recap, { contentType: recap.type, upsert: false });
             if (uploaded.error) throw new Error("Не удалось загрузить рекап №" + slot + ": " + uploaded.error.message);
@@ -965,7 +965,7 @@ ${link}
           }
           if (photo instanceof File && photo.size) {
             const types: Record<string,string> = { "image/jpeg":"jpg", "image/png":"png", "image/webp":"webp" };
-            if (!types[photo.type] || photo.size > 10 * 1024 * 1024) throw new Error("Фото №" + slot + ": JPG, PNG или WebP, до 10 МБ.");
+            if (!types[photo.type]) throw new Error("Фото №" + slot + ": используй JPG, PNG или WebP.");
             const path = "ubm/poll/photos/" + slot + "/" + crypto.randomUUID() + "." + types[photo.type];
             const uploaded = await db.storage.from(BUCKET).upload(path, photo, { contentType: photo.type, upsert: false });
             if (uploaded.error) throw new Error("Не удалось загрузить фото №" + slot + ": " + uploaded.error.message);
