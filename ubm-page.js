@@ -110,6 +110,23 @@
       title.className = 'ubm-poll-track-title';
       title.textContent = song.song_title || 'Название песни';
       card.append(number, artist, title);
+      if (song.performer_photo_url) {
+        const photo = document.createElement('img');
+        photo.className = 'ubm-poll-track-photo';
+        photo.src = song.performer_photo_url;
+        photo.alt = 'Фото исполнителя ' + (song.artist || '');
+        card.append(photo);
+      }
+      if (song.recap_url) {
+        const video = document.createElement('video');
+        video.className = 'ubm-poll-track-recap';
+        video.src = song.recap_url;
+        video.controls = true;
+        video.preload = 'metadata';
+        video.playsInline = true;
+        video.setAttribute('aria-label', 'Видео-рекап: ' + (song.song_title || 'песня'));
+        card.append(video);
+      }
       const linkUrl = safeSongUrl(song.performance_url);
       if (linkUrl) {
         const link = document.createElement('a');
@@ -252,6 +269,10 @@
       $('#ubmTrackArtist' + slot).value = song.artist || '';
       $('#ubmTrackTitle' + slot).value = song.song_title || '';
       $('#ubmTrackUrl' + slot).value = song.performance_url || '';
+      const photoInput = $('#ubmTrackPhoto' + slot);
+      const recapInput = $('#ubmTrackRecap' + slot);
+      if (photoInput) photoInput.value = '';
+      if (recapInput) recapInput.value = '';
     }
     state.adminFieldsLoaded = true;
   };
@@ -353,7 +374,14 @@
     setBusy(button, true, 'Сохраняем…');
     setFeedback('ubmAdminFeedback', '', '');
     try {
-      await api('admin_ubm_poll_save_tracks', { songs });
+      const files = [];
+      for (let slot = 1; slot <= 3; slot++) {
+        const photo = $('#ubmTrackPhoto' + slot).files?.[0];
+        const recap = $('#ubmTrackRecap' + slot).files?.[0];
+        if (photo) files.push({ name: 'photo' + slot, file: photo });
+        if (recap) files.push({ name: 'recap' + slot, file: recap });
+      }
+      await window.SpringVisionAPI.requestForm('admin_ubm_poll_save_tracks', { songs: JSON.stringify(songs) }, files);
       state.adminFieldsLoaded = false;
       await loadState();
       setFeedback('ubmAdminFeedback', 'Все три песни сохранены.', 'success');
