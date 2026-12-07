@@ -98,10 +98,6 @@ async function sendDirect(token: string, chatId: number, text: string) {
 
 
 async function sendUbmVotingArticle(token: string, chatId: number) {
-  const pageUrl = new URL("https://merekwi.github.io/springvision/ubm.html");
-  if (pageUrl.protocol !== "https:" || pageUrl.hostname !== "merekwi.github.io") {
-    throw new Error("Некорректный адрес страницы голосования UBM.");
-  }
   const text =
     "<b>🎤 SPRINGVISION · UNITED BY MUSIC</b>\n\n" +
     "<b>ОТБОР UBM — ТВОЙ ГОЛОС РЕШАЕТ</b>\n\n" +
@@ -116,7 +112,7 @@ async function sendUbmVotingArticle(token: string, chatId: number) {
     disable_web_page_preview: true,
     reply_markup: {
       inline_keyboard: [[
-        { text: "Голосовать в отборе", web_app: { url: pageUrl.href } }
+        { text: "Голосовать в отборе", url: "https://t.me/SpringVisionnbot?startapp=ubm" }
       ]]
     }
   });
