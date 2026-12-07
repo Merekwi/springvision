@@ -253,8 +253,8 @@
     const songs = data.songs || [];
     const settings = data.settings || {};
     const hasResults = Boolean(settings.has_opened) && songs.length === 3;
-    section.hidden = !hasResults;
-    if (!hasResults) return;
+    section.hidden = !data.can_view_results || !hasResults;
+    if (section.hidden) return;
 
     const total = Number(data.total_votes || 0);
     $('#ubmResultsEyebrow').textContent = settings.voting_open ? 'ПРОМЕЖУТОЧНЫЕ РЕЗУЛЬТАТЫ' : 'ИТОГОВЫЕ РЕЗУЛЬТАТЫ';
@@ -355,7 +355,12 @@
       ? 'Подготовка'
       : (votingOpen ? 'Открыто' : (opened ? 'Закрыто' : 'Скоро'));
     $('#ubmPollStatus').textContent = status;
-    $('#ubmTotalVotes').textContent = String(data.total_votes || 0);
+    const totalVotesNode = $('#ubmTotalVotes');
+    if (totalVotesNode) {
+      const totalVotesStat = totalVotesNode.parentElement;
+      if (totalVotesStat) totalVotesStat.style.display = data.can_view_results ? '' : 'none';
+      if (data.can_view_results) totalVotesNode.textContent = String(data.total_votes || 0);
+    }
 
     renderTracks(songs);
     renderVote(data);
