@@ -9,7 +9,8 @@
     busy: false,
     refreshing: false,
     selectedSongId: '',
-    adminFieldsLoaded: false
+    adminFieldsLoaded: false,
+    adminScrolled: false
   };
 
   const applyTheme = (theme, persist = true) => {
@@ -303,6 +304,10 @@
     renderVote(data);
     renderResults(data);
     renderAdmin(data);
+    if (location.hash === '#admin' && data.isAdmin && !state.adminScrolled) {
+      state.adminScrolled = true;
+      window.setTimeout(() => $('#ubmAdminPanel')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 100);
+    }
   };
 
   const loadState = async () => {
