@@ -853,7 +853,7 @@ ${link}
       case "ubm_poll_state": {
         const [settingsResult, songsResult, ownVoteResult, votesResult] = await Promise.all([
           db.from("ubm_poll_settings").select("voting_open,opened_at,closed_at").eq("singleton", true).maybeSingle(),
-          db.from("ubm_poll_songs").select("id,slot,artist,song_title,performance_url,recap_storage_path,performer_photo_storage_path").order("slot", { ascending: true }),
+          db.from("ubm_poll_songs").select("id,slot,artist,song_title,performance_url,recap_storage_path,recap_stream_uid,performer_photo_storage_path").order("slot", { ascending: true }),
           db.from("ubm_poll_votes").select("song_id").eq("voter_id", profile.id).maybeSingle(),
           db.from("ubm_poll_votes").select("song_id,voter_id")
         ]);
@@ -878,6 +878,7 @@ ${link}
             id: song.id, slot: song.slot, artist: song.artist, song_title: song.song_title,
             performance_url: song.performance_url,
             recap_url: recap.data?.signedUrl || null,
+            recap_player_url: song.recap_stream_uid ? "https://iframe.videodelivery.net/" + song.recap_stream_uid : null,
             performer_photo_url: photo.data?.signedUrl || null,
             vote_count: counts.get(String(song.id)) || 0
           };
@@ -897,6 +898,146 @@ ${link}
           can_edit_tracks: votes.length === 0 && !settings.voting_open,
           isAdmin
         });
+      }
+
+      case "admin_ubm_stream_test": {
+        requireAdmin();
+        const accountId = (Deno.env.get("CLOUDFLARE_ACCOUNT_ID") || "").trim();
+        const apiToken = (Deno.env.get("CLOUDFLARE_STREAM_API_TOKEN") || "").trim();
+        if (!accountId || !apiToken) {
+          throw new Error("Не найдены CLOUDFLARE_ACCOUNT_ID и/или CLOUDFLARE_STREAM_API_TOKEN в Secrets Supabase.");
+        }
+        if (!/^[a-f0-9]{32}$/i.test(accountId)) throw new Error("CLOUDFLARE_ACCOUNT_ID имеет неверный формат.");
+        const expiry = new Date(Date.now() + 5 * 60 * 1000).toISOString();
+        const endpoint = "https://api.cloudflare.com/client/v4/accounts/" + accountId + "/stream/direct_upload";
+        const response = await fetch(endpoint, {
+          method: "POST",
+          headers: { "Authorization": "Bearer " + apiToken, "Content-Type": "application/json" },
+          body: JSON.stringify({
+            maxDurationSeconds: 1,
+            expiry,
+            requireSignedURLs: false,
+            meta: { name: "SpringVision connection test" }
+          })
+        });
+        const payload = await response.json().catch(() => ({}));
+        if (!response.ok || !payload.success || !payload.result?.uid || !payload.result?.uploadURL) {
+          const details = Array.isArray(payload.errors)
+            ? payload.errors.map((item: any) => item.message || String(item.code || "")).filter(Boolean).join("; ")
+            : "";
+          throw new Error("Cloudflare Stream отклонил проверку (" + response.status + ")" + (details ? ": " + details : ". Проверь Account ID и разрешение Stream Write."));
+        }
+        const uid = String(payload.result.uid);
+        let cleanedUp = false;
+        try {
+          const remove = await fetch("https://api.cloudflare.com/client/v4/accounts/" + accountId + "/stream/" + uid, {
+            method: "DELETE", headers: { "Authorization": "Bearer " + apiToken }
+          });
+          cleanedUp = remove.ok;
+        } catch (error) {
+          console.warn("Could not remove temporary Cloudflare Stream test upload:", uid, error);
+        }
+        await writeAudit("ubm_cloudflare_stream_connection_test", "ubm_poll", "1", {
+          upload_url_created: true, temporary_upload_deleted: cleanedUp
+        });
+        return json({
+          ok: true,
+          upload_url_created: true,
+          temporary_upload_deleted: cleanedUp,
+          expires_at: cleanedUp ? null : expiry
+        });
+      }
+
+      case "admin_ubm_stream_create_upload": {
+        requireAdmin();
+        const accountId = (Deno.env.get("CLOUDFLARE_ACCOUNT_ID") || "").trim();
+        const apiToken = (Deno.env.get("CLOUDFLARE_STREAM_API_TOKEN") || "").trim();
+        if (!accountId || !apiToken) {
+          throw new Error("Cloudflare Stream не настроен: проверь Secrets Supabase.");
+        }
+        if (!/^[a-f0-9]{32}$/i.test(accountId)) throw new Error("CLOUDFLARE_ACCOUNT_ID имеет неверный формат.");
+        const fileSize = Number(body.fileSize || 0);
+        const fileName = String(body.fileName || "ubm-recap").replace(/[\\/\u0000-\u001f]/g, "_").slice(0, 180);
+        const fileType = String(body.fileType || "").toLowerCase();
+        if (!Number.isSafeInteger(fileSize) || fileSize < 1 || fileSize > 30 * 1024 * 1024 * 1024) {
+          throw new Error("Размер файла должен быть от 1 байта до 30 ГБ, это максимальный размер Cloudflare Stream.");
+        }
+        if (!["video/mp4", "video/webm", "video/quicktime"].includes(fileType)) {
+          throw new Error("Рекап должен быть в формате MP4, WebM или MOV.");
+        }
+        const endpoint = "https://api.cloudflare.com/client/v4/accounts/" + accountId + "/stream";
+        const expiry = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+        if (fileSize <= 200 * 1024 * 1024) {
+          const response = await fetch(endpoint + "/direct_upload", {
+            method: "POST",
+            headers: { "Authorization": "Bearer " + apiToken, "Content-Type": "application/json" },
+            body: JSON.stringify({
+              maxDurationSeconds: 3600,
+              expiry,
+              requireSignedURLs: false,
+              creator: String(profile.telegram_id || "springvision"),
+              meta: { name: fileName, source: "springvision-ubm-poll" }
+            })
+          });
+          const payload = await response.json().catch(() => ({}));
+          if (!response.ok || !payload.success || !payload.result?.uid || !payload.result?.uploadURL) {
+            const details = Array.isArray(payload.errors)
+              ? payload.errors.map((item: any) => item.message || String(item.code || "")).filter(Boolean).join("; ")
+              : "";
+            throw new Error("Cloudflare не создал ссылку для рекапа (" + response.status + ")" + (details ? ": " + details : "."));
+          }
+          return json({ ok: true, method: "post", uid: payload.result.uid, upload_url: payload.result.uploadURL });
+        }
+
+        const encode64 = (value: string) => {
+          const bytes = new TextEncoder().encode(value);
+          let binary = "";
+          for (const byte of bytes) binary += String.fromCharCode(byte);
+          return btoa(binary);
+        };
+        const metadata = [
+          "name " + encode64(fileName),
+          "filetype " + encode64(fileType),
+          "maxDurationSeconds " + encode64("3600"),
+          "expiry " + encode64(expiry)
+        ].join(",");
+        const response = await fetch(endpoint + "?direct_user=true", {
+          method: "POST",
+          headers: {
+            "Authorization": "Bearer " + apiToken,
+            "Tus-Resumable": "1.0.0",
+            "Upload-Length": String(fileSize),
+            "Upload-Metadata": metadata
+          }
+        });
+        if (!response.ok) {
+          const details = (await response.text().catch(() => "")).slice(0, 500);
+          throw new Error("Cloudflare не создал resumable-ссылку (" + response.status + ")" + (details ? ": " + details : "."));
+        }
+        const uploadUrl = response.headers.get("Location") || "";
+        const mediaId = response.headers.get("stream-media-id") || "";
+        const uid = mediaId || (uploadUrl.match(/\/stream\/([a-f0-9]{32})(?:$|[?#])/i) || [])[1] || "";
+        if (!uploadUrl || !/^[a-f0-9]{32}$/i.test(uid)) {
+          throw new Error("Cloudflare вернул неполные данные для resumable-загрузки.");
+        }
+        return json({ ok: true, method: "tus", uid, upload_url: uploadUrl });
+      }
+
+      case "admin_ubm_stream_delete": {
+        requireAdmin();
+        const accountId = (Deno.env.get("CLOUDFLARE_ACCOUNT_ID") || "").trim();
+        const apiToken = (Deno.env.get("CLOUDFLARE_STREAM_API_TOKEN") || "").trim();
+        const uid = String(body.uid || "").trim();
+        if (!accountId || !apiToken) throw new Error("Cloudflare Stream не настроен.");
+        if (!/^[a-f0-9]{32}$/i.test(uid)) throw new Error("Недействительный ID видео Cloudflare.");
+        const response = await fetch("https://api.cloudflare.com/client/v4/accounts/" + accountId + "/stream/" + uid, {
+          method: "DELETE", headers: { "Authorization": "Bearer " + apiToken }
+        });
+        if (!response.ok && response.status !== 404) {
+          const details = await response.text().catch(() => "");
+          throw new Error("Не удалось удалить рекап из Cloudflare (" + response.status + "): " + details.slice(0, 300));
+        }
+        return json({ ok: true, deleted: response.ok });
       }
 
       case "ubm_poll_vote": {
@@ -933,10 +1074,11 @@ ${link}
         const voteCount = await db.from("ubm_poll_votes").select("id", { count: "exact", head: true });
         if (voteCount.error) throw new Error("Не удалось проверить наличие голосов.");
         if (Number(voteCount.count || 0) > 0) throw new Error("После первого голоса менять список песен нельзя, чтобы не исказить результаты.");
-        const existing = await db.from("ubm_poll_songs").select("slot,recap_storage_path,performer_photo_storage_path");
+        const existing = await db.from("ubm_poll_songs").select("slot,recap_storage_path,recap_stream_uid,performer_photo_storage_path");
         if (existing.error) throw new Error("Не удалось загрузить текущие вложения.");
         const existingBySlot = new Map((existing.data || []).map((row: any) => [Number(row.slot), row]));
         const uploadsToDelete: string[] = [];
+        const streamVideosToDelete: string[] = [];
         const songs = [];
         for (let index = 0; index < 3; index++) {
           const raw = rawSongs[index] || {};
@@ -951,17 +1093,16 @@ ${link}
           if (parsedUrl.protocol !== "https:") throw new Error("Ссылка на песню №" + slot + " должна начинаться с https://.");
           const old = existingBySlot.get(slot) as any;
           let recapPath = old?.recap_storage_path || null;
+          let recapStreamUid = old?.recap_stream_uid || null;
           let photoPath = old?.performer_photo_storage_path || null;
-          const recap = form?.get("recap" + slot);
+          const requestedStreamUid = String(raw.recap_stream_uid || "").trim();
           const photo = form?.get("photo" + slot);
-          if (recap instanceof File && recap.size) {
-            const types: Record<string,string> = { "video/mp4":"mp4", "video/webm":"webm", "video/quicktime":"mov" };
-            if (!types[recap.type]) throw new Error("Рекап №" + slot + ": используй MP4, WebM или MOV.");
-            const path = "ubm/poll/recaps/" + slot + "/" + crypto.randomUUID() + "." + types[recap.type];
-            const uploaded = await db.storage.from(BUCKET).upload(path, recap, { contentType: recap.type, upsert: false });
-            if (uploaded.error) throw new Error("Не удалось загрузить рекап №" + slot + ": " + uploaded.error.message);
+          if (requestedStreamUid && requestedStreamUid !== recapStreamUid) {
+            if (!/^[a-f0-9]{32}$/i.test(requestedStreamUid)) throw new Error("Для рекапа №" + slot + " получен некорректный ID Cloudflare.");
+            if (recapStreamUid) streamVideosToDelete.push(recapStreamUid);
             if (recapPath) uploadsToDelete.push(recapPath);
-            recapPath = path;
+            recapPath = null;
+            recapStreamUid = requestedStreamUid;
           }
           if (photo instanceof File && photo.size) {
             const types: Record<string,string> = { "image/jpeg":"jpg", "image/png":"png", "image/webp":"webp" };
@@ -974,18 +1115,35 @@ ${link}
           }
           songs.push({
             slot, artist, song_title: songTitle, performance_url: parsedUrl.toString(),
-            recap_storage_path: recapPath, performer_photo_storage_path: photoPath,
+            recap_storage_path: recapPath, recap_stream_uid: recapStreamUid, performer_photo_storage_path: photoPath,
             updated_at: new Date().toISOString()
           });
         }
         const saved = await db.from("ubm_poll_songs").upsert(songs, { onConflict: "slot" })
-          .select("id,slot,artist,song_title,performance_url,recap_storage_path,performer_photo_storage_path").order("slot", { ascending: true });
+          .select("id,slot,artist,song_title,performance_url,recap_storage_path,recap_stream_uid,performer_photo_storage_path").order("slot", { ascending: true });
         if (saved.error || (saved.data || []).length !== 3) throw new Error("Не удалось сохранить все три песни: " + (saved.error?.message || "неполный список"));
         if (uploadsToDelete.length) await db.storage.from(BUCKET).remove(uploadsToDelete);
+        if (streamVideosToDelete.length) {
+          const accountId = (Deno.env.get("CLOUDFLARE_ACCOUNT_ID") || "").trim();
+          const apiToken = (Deno.env.get("CLOUDFLARE_STREAM_API_TOKEN") || "").trim();
+          if (accountId && apiToken) {
+            for (const uid of streamVideosToDelete) {
+              try {
+                await fetch("https://api.cloudflare.com/client/v4/accounts/" + accountId + "/stream/" + uid, {
+                  method: "DELETE", headers: { "Authorization": "Bearer " + apiToken }
+                });
+              } catch (error) {
+                console.warn("Could not remove replaced Cloudflare Stream video:", uid, error);
+              }
+            }
+          }
+        }
         const safeSongs = (saved.data || []).map((song: any) => ({
           id: song.id, slot: song.slot, artist: song.artist, song_title: song.song_title,
           performance_url: song.performance_url,
-          recap_url: null, performer_photo_url: null
+          recap_url: null,
+          recap_player_url: song.recap_stream_uid ? "https://iframe.videodelivery.net/" + song.recap_stream_uid : null,
+          performer_photo_url: null
         }));
         await writeAudit("ubm_poll_tracks_saved", "ubm_poll", "1", {
           songs: saved.data.map((song: any) => ({ slot: song.slot, artist: song.artist, song_title: song.song_title }))
