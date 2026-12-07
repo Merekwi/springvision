@@ -9,6 +9,7 @@
     busy: false,
     refreshing: false,
     selectedSongId: '',
+    openRecaps: new Set(),
     adminFieldsLoaded: false,
     adminScrolled: false
   };
@@ -117,25 +118,50 @@
         photo.alt = 'Фото исполнителя ' + (song.artist || '');
         card.append(photo);
       }
-      if (song.recap_player_url) {
-        const player = document.createElement('iframe');
-        player.className = 'ubm-poll-track-recap-player';
-        player.src = song.recap_player_url;
-        player.title = 'Видео-рекап: ' + (song.song_title || 'песня');
-        player.allow = 'accelerometer; gyroscope; autoplay; encrypted-media; picture-in-picture;';
-        player.allowFullscreen = true;
-        player.loading = 'lazy';
-        player.referrerPolicy = 'strict-origin-when-cross-origin';
-        card.append(player);
-      } else if (song.recap_url) {
-        const video = document.createElement('video');
-        video.className = 'ubm-poll-track-recap';
-        video.src = song.recap_url;
-        video.controls = true;
-        video.preload = 'metadata';
-        video.playsInline = true;
-        video.setAttribute('aria-label', 'Видео-рекап: ' + (song.song_title || 'песня'));
-        card.append(video);
+      if (song.recap_player_url || song.recap_url) {
+        const recapButton = document.createElement('button');
+        recapButton.type = 'button';
+        recapButton.className = 'ubm-recap-toggle';
+        const recapContainer = document.createElement('div');
+        recapContainer.className = 'ubm-recap-container';
+
+        const renderRecap = () => {
+          const isOpen = state.openRecaps.has(String(song.id));
+          recapButton.textContent = isOpen ? 'Скрыть рекап' : '▶ Посмотреть рекап';
+          recapButton.setAttribute('aria-expanded', String(isOpen));
+          recapContainer.replaceChildren();
+          if (!isOpen) return;
+
+          if (song.recap_player_url) {
+            const player = document.createElement('iframe');
+            player.className = 'ubm-poll-track-recap-player';
+            player.src = song.recap_player_url;
+            player.title = 'Видео-рекап: ' + (song.song_title || 'песня');
+            player.allow = 'accelerometer; gyroscope; autoplay; encrypted-media; picture-in-picture;';
+            player.allowFullscreen = true;
+            player.loading = 'lazy';
+            player.referrerPolicy = 'strict-origin-when-cross-origin';
+            recapContainer.append(player);
+          } else {
+            const video = document.createElement('video');
+            video.className = 'ubm-poll-track-recap';
+            video.src = song.recap_url;
+            video.controls = true;
+            video.preload = 'metadata';
+            video.playsInline = true;
+            video.setAttribute('aria-label', 'Видео-рекап: ' + (song.song_title || 'песня'));
+            recapContainer.append(video);
+          }
+        };
+
+        recapButton.addEventListener('click', () => {
+          const key = String(song.id);
+          if (state.openRecaps.has(key)) state.openRecaps.delete(key);
+          else state.openRecaps.add(key);
+          renderRecap();
+        });
+        renderRecap();
+        card.append(recapButton, recapContainer);
       }
       const linkUrl = safeSongUrl(song.performance_url);
       if (linkUrl) {
