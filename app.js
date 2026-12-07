@@ -1,5 +1,21 @@
 (() => {
   'use strict';
+  const telegramApp = window.Telegram?.WebApp;
+  const launchParams = new URLSearchParams(window.location.search);
+  const launchHash = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+  const miniAppStartParam =
+    telegramApp?.initDataUnsafe?.start_param ||
+    launchParams.get('tgWebAppStartParam') ||
+    launchHash.get('tgWebAppStartParam') ||
+    '';
+  if (miniAppStartParam === 'ubm') {
+    const target = new URL('ubm.html', window.location.href);
+    target.search = window.location.search;
+    target.hash = window.location.hash;
+    window.location.replace(target.href);
+    return;
+  }
+
   const $ = (selector, root = document) => root.querySelector(selector);
   const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
   const themeToggle = $('#themeToggle');
