@@ -15,11 +15,11 @@
       }
     } catch (_) {}
   </script>
-  <link rel="stylesheet" href="styles.css?v=20261207-ubm-media">
+  <link rel="stylesheet" href="styles.css?v=20261207-cloudflare-stream">
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <script src="config.js?v=20261024-6"></script>
   <script src="api.js?v=20261129-archive-compact-2"></script>
-  <script defer src="ubm-page.js?v=20261207-ubm-media"></script>
+  <script defer src="ubm-page.js?v=20261207-cloudflare-stream"></script>
 </head>
 <body class="ubm-page-body">
   <div class="app-shell">
@@ -134,7 +134,7 @@
               <label>Название песни<input id="ubmTrackTitle1" type="text" maxlength="160" placeholder="Название композиции"></label>
               <label>Ссылка на песню<input id="ubmTrackUrl1" type="url" placeholder="https://…"></label>
               <label>Фото исполнителя<input id="ubmTrackPhoto1" type="file" accept="image/jpeg,image/png,image/webp"><small>JPG, PNG или WebP, без лимита размера в форме</small></label>
-              <label>Видео-рекап<input id="ubmTrackRecap1" type="file" accept="video/mp4,video/webm,video/quicktime"><small>MP4, WebM или MOV, без лимита размера в форме</small></label>
+              <label>Видео-рекап<input id="ubmTrackRecap1" type="file" accept="video/mp4,video/webm,video/quicktime"><small>MP4, WebM или MOV, до 30 ГБ; крупные файлы загружаются частями</small></label>
             </div>
             <div class="ubm-poll-track-editor">
               <span class="ubm-poll-track-editor-number">02</span>
@@ -142,7 +142,7 @@
               <label>Название песни<input id="ubmTrackTitle2" type="text" maxlength="160" placeholder="Название композиции"></label>
               <label>Ссылка на песню<input id="ubmTrackUrl2" type="url" placeholder="https://…"></label>
               <label>Фото исполнителя<input id="ubmTrackPhoto2" type="file" accept="image/jpeg,image/png,image/webp"><small>JPG, PNG или WebP, без лимита размера в форме</small></label>
-              <label>Видео-рекап<input id="ubmTrackRecap2" type="file" accept="video/mp4,video/webm,video/quicktime"><small>MP4, WebM или MOV, без лимита размера в форме</small></label>
+              <label>Видео-рекап<input id="ubmTrackRecap2" type="file" accept="video/mp4,video/webm,video/quicktime"><small>MP4, WebM или MOV, до 30 ГБ; крупные файлы загружаются частями</small></label>
             </div>
             <div class="ubm-poll-track-editor">
               <span class="ubm-poll-track-editor-number">03</span>
@@ -150,13 +150,14 @@
               <label>Название песни<input id="ubmTrackTitle3" type="text" maxlength="160" placeholder="Название композиции"></label>
               <label>Ссылка на песню<input id="ubmTrackUrl3" type="url" placeholder="https://…"></label>
               <label>Фото исполнителя<input id="ubmTrackPhoto3" type="file" accept="image/jpeg,image/png,image/webp"><small>JPG, PNG или WebP, без лимита размера в форме</small></label>
-              <label>Видео-рекап<input id="ubmTrackRecap3" type="file" accept="video/mp4,video/webm,video/quicktime"><small>MP4, WebM или MOV, без лимита размера в форме</small></label>
+              <label>Видео-рекап<input id="ubmTrackRecap3" type="file" accept="video/mp4,video/webm,video/quicktime"><small>MP4, WebM или MOV, до 30 ГБ; крупные файлы загружаются частями</small></label>
             </div>
           </div>
           <div class="ubm-admin-controls ubm-poll-admin-actions">
             <button class="button button-ghost" type="button" id="ubmAdminSaveTracks">Сохранить три песни</button>
             <button class="button" type="button" id="ubmAdminToggleVoting" disabled>Открыть голосование</button>
             <button class="button button-ghost" type="button" id="ubmAdminRefresh">Обновить данные</button>
+            <button class="button button-ghost" type="button" id="ubmAdminStreamTest">Проверить Cloudflare Stream</button>
           </div>
           <p class="ubm-feedback" id="ubmAdminFeedback" role="status" aria-live="polite"></p>
         </div>
