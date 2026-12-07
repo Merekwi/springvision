@@ -96,6 +96,87 @@ async function sendDirect(token: string, chatId: number, text: string) {
   }
 }
 
+
+async function sendUbmVotingArticle(token: string, chatId: number) {
+  const pageUrl = new URL("https://merekwi.github.io/springvision/ubm.html");
+  if (pageUrl.protocol !== "https:" || pageUrl.hostname !== "merekwi.github.io") {
+    throw new Error("Некорректный адрес страницы голосования UBM.");
+  }
+  const text =
+    "<b>🎤 SPRINGVISION · UNITED BY MUSIC</b>\n\n" +
+    "<b>ОТБОР UBM — ТВОЙ ГОЛОС РЕШАЕТ</b>\n\n" +
+    "В специальном голосовании представлены три песни. Прослушай композиции, сравни их и выбери ту, которая заслуживает твоей поддержки.\n\n" +
+    "🗳 Каждый участник может отдать только один голос.\n" +
+    "📊 Промежуточные результаты доступны на странице голосования.\n\n" +
+    "<b>Выбери фаворита и поддержи его!</b>";
+  const sent = await telegramCall(token, "sendMessage", {
+    chat_id: chatId,
+    text,
+    parse_mode: "HTML",
+    disable_web_page_preview: true,
+    reply_markup: {
+      inline_keyboard: [[
+        { text: "Голосовать в отборе", web_app: { url: pageUrl.href } }
+      ]]
+    }
+  });
+  if (!sent.ok) {
+    const error = new Error(String(sent.description || "Telegram sendMessage failed"));
+    (error as any).telegramStatus = Number(sent.httpStatus || 500);
+    throw error;
+  }
+}
+
+
+async function sendOwnerJuryReportNow(db: any, token: string, ownerTelegramId: number) {
+  const active = await db.from("seasons").select("id,title,season_number,jury_deadline")
+    .eq("status", "jury_voting").eq("jury_voting_open", true);
+  if (active.error) throw new Error("Не удалось получить активные голосования: " + active.error.message);
+  let sent = 0, completed = 0;
+  for (const season of active.data || []) {
+    const [jr, vr, sr] = await Promise.all([
+      db.from("season_jury").select("user_id,submission_id").eq("season_id", season.id).is("revoked_at", null),
+      db.from("jury_votes").select("juror_id").eq("season_id", season.id),
+      db.from("submissions").select("id,user_id,country_code,countries(name)").eq("season_id", season.id).eq("status", "approved")
+    ]);
+    if (jr.error || vr.error || sr.error) throw new Error("Не удалось собрать данные жюри сезона " + season.title);
+    const jurors = jr.data || [];
+    if (!jurors.length) continue;
+    const voted = new Set((vr.data || []).map((row: any) => String(row.juror_id)));
+    const pending = jurors.filter((row: any) => !voted.has(String(row.user_id)));
+    const pr = await db.from("profiles").select("id,telegram_username").in("id", jurors.map((row: any) => row.user_id));
+    if (pr.error) throw new Error("Не удалось получить Telegram-имена жюри.");
+    const profiles = new Map((pr.data || []).map((row: any) => [String(row.id), row]));
+    const subs = sr.data || [];
+    const byId = new Map(subs.map((row: any) => [String(row.id), row]));
+    const byUser = new Map(subs.map((row: any) => [String(row.user_id), row]));
+    if (!pending.length) {
+      await sendDirect(token, ownerTelegramId, "🏁 SPRINGVISION · " + season.title + "\n\nВсе представители жюри проголосовали. Таблица позора закрыта.\n\nВсего жюри: " + jurors.length + "/" + jurors.length + ".");
+      completed++; sent++; continue;
+    }
+    const lines = pending.map((juror: any, index: number) => {
+      const submission = (juror.submission_id && byId.get(String(juror.submission_id))) || byUser.get(String(juror.user_id));
+      const relation = submission?.countries;
+      const country = (Array.isArray(relation) ? relation[0]?.name : relation?.name) || submission?.country_code || "Страна не указана";
+      const profile: any = profiles.get(String(juror.user_id));
+      const username = String(profile?.telegram_username || "").trim().replace(/^@+/, "");
+      return (index + 1) + ". " + country + " — " + (username ? "@" + username : "username не указан");
+    });
+    const deadline = season.jury_deadline ? new Date(season.jury_deadline).toLocaleString("ru-RU", { timeZone: "Europe/Moscow" }) : "не установлен";
+    const message = "🚨 SPRINGVISION · ТАБЛИЦА ПОЗОРА\nСезон: " + season.title + "\n\n" + lines.join("\n") +
+      "\n\nНе проголосовали: " + pending.length + " из " + jurors.length + "\nДедлайн: " + deadline +
+      "\n\nЭто принудительная проверка по команде администратора.";
+    await sendDirect(token, ownerTelegramId, message);
+    const saved = await db.from("springvision_jury_report_state").upsert({
+      season_id: season.id, last_sent_at: new Date().toISOString(), updated_at: new Date().toISOString()
+    }, { onConflict: "season_id" });
+    if (saved.error) console.error("Could not update jury report timestamp:", saved.error.message);
+    sent++;
+  }
+  if (!sent) await sendDirect(token, ownerTelegramId, "ℹ️ Сейчас нет открытого голосования жюри. Таблица позора не сформирована.");
+  return { sent, completed };
+}
+
 Deno.serve(async (request: Request) => {
   const token = Deno.env.get("TELEGRAM_BOT_TOKEN");
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
@@ -147,9 +228,29 @@ Deno.serve(async (request: Request) => {
       const ownerId = Number(Deno.env.get("SPRINGVISION_OWNER_TELEGRAM_ID") || 0);
       if (ownerId && chatId === ownerId) {
         await sendDirect(token, chatId,
-          "✅ SpringVision подключён. Я буду присылать вам в личные сообщения таблицу позора по жюри каждые 5 часов, пока открыто голосование.\n\nОтчёты начнут приходить после запуска фоновой проверки.");
+          "✅ SpringVision подключён. Отчёты по жюри приходят автоматически каждые 5 часов во время голосования.\\n\\nКоманды администратора:\\n/shame_report — повторить отчёт по жюри.\\n/ubm_post — получить публикацию с кнопкой голосования UBM.");
       } else {
         await sendReply(token, chatId, Number(message.message_id));
+      }
+    } else if (command === "/ubm_post" || command === "/отбор") {
+      const ownerId = Number(Deno.env.get("SPRINGVISION_OWNER_TELEGRAM_ID") || 0);
+      if (!ownerId || chatId !== ownerId) {
+        await sendReply(token, chatId, Number(message.message_id));
+      } else {
+        await sendUbmVotingArticle(token, chatId);
+      }
+    } else if (command === "/shame_report" || command === "/таблица") {
+      const ownerId = Number(Deno.env.get("SPRINGVISION_OWNER_TELEGRAM_ID") || 0);
+      if (!ownerId || chatId !== ownerId) {
+        await sendReply(token, chatId, Number(message.message_id));
+      } else {
+        try {
+          const result = await sendOwnerJuryReportNow(db, token, ownerId);
+          console.log("Manual jury report completed:", result);
+        } catch (error) {
+          console.error("Manual jury report failed:", error);
+          await sendDirect(token, chatId, "❌ Не удалось отправить таблицу позора. Проверьте логи функции telegram-bot.");
+        }
       }
     } else {
       await sendReply(token, chatId, Number(message.message_id));
