@@ -117,7 +117,17 @@
         photo.alt = 'Фото исполнителя ' + (song.artist || '');
         card.append(photo);
       }
-      if (song.recap_url) {
+      if (song.recap_player_url) {
+        const player = document.createElement('iframe');
+        player.className = 'ubm-poll-track-recap-player';
+        player.src = song.recap_player_url;
+        player.title = 'Видео-рекап: ' + (song.song_title || 'песня');
+        player.allow = 'accelerometer; gyroscope; autoplay; encrypted-media; picture-in-picture;';
+        player.allowFullscreen = true;
+        player.loading = 'lazy';
+        player.referrerPolicy = 'strict-origin-when-cross-origin';
+        card.append(player);
+      } else if (song.recap_url) {
         const video = document.createElement('video');
         video.className = 'ubm-poll-track-recap';
         video.src = song.recap_url;
@@ -359,6 +369,61 @@
     }
   });
 
+  const uploadCloudflarePost = (uploadUrl, file, onProgress) => new Promise((resolve, reject) => {
+    const form = new FormData();
+    form.append('file', file, file.name);
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', uploadUrl);
+    xhr.upload.addEventListener('progress', event => {
+      if (event.lengthComputable) onProgress(Math.round((event.loaded / event.total) * 100));
+    });
+    xhr.addEventListener('load', () => {
+      if (xhr.status >= 200 && xhr.status < 300) resolve();
+      else reject(new Error('Cloudflare не принял рекап (HTTP ' + xhr.status + ').'));
+    });
+    xhr.addEventListener('error', () => reject(new Error('Сеть оборвала загрузку рекапа в Cloudflare.')));
+    xhr.addEventListener('abort', () => reject(new Error('Загрузка рекапа была прервана.')));
+    xhr.send(form);
+  });
+
+  const uploadCloudflareTus = async (uploadUrl, file, onProgress) => {
+    const head = await fetch(uploadUrl, {
+      method: 'HEAD',
+      headers: { 'Tus-Resumable': '1.0.0' }
+    });
+    if (!head.ok) throw new Error('Cloudflare не подтвердил resumable-загрузку (HTTP ' + head.status + ').');
+    let offset = Number(head.headers.get('Upload-Offset') || 0);
+    const chunkSize = 50 * 1024 * 1024;
+    while (offset < file.size) {
+      const chunk = file.slice(offset, Math.min(offset + chunkSize, file.size));
+      const response = await fetch(uploadUrl, {
+        method: 'PATCH',
+        headers: {
+          'Tus-Resumable': '1.0.0',
+          'Upload-Offset': String(offset),
+          'Content-Type': 'application/offset+octet-stream'
+        },
+        body: chunk
+      });
+      if (!response.ok) throw new Error('Cloudflare прервал resumable-загрузку (HTTP ' + response.status + ').');
+      const reportedOffset = Number(response.headers.get('Upload-Offset'));
+      offset = Number.isFinite(reportedOffset) && reportedOffset > offset ? reportedOffset : offset + chunk.size;
+      onProgress(Math.min(100, Math.round((offset / file.size) * 100)));
+    }
+  };
+
+  const uploadRecapToCloudflare = async (slot, file) => {
+    const ticket = await api('admin_ubm_stream_create_upload', {
+      fileSize: file.size, fileName: file.name, fileType: file.type
+    });
+    const onProgress = percent => setFeedback('ubmAdminFeedback',
+      'Загрузка рекапа №' + slot + ' в Cloudflare Stream: ' + percent + '%', '');
+    if (ticket.method === 'post') await uploadCloudflarePost(ticket.upload_url, file, onProgress);
+    else if (ticket.method === 'tus') await uploadCloudflareTus(ticket.upload_url, file, onProgress);
+    else throw new Error('Cloudflare вернул неизвестный способ загрузки.');
+    return ticket.uid;
+  };
+
   $('#ubmAdminSaveTracks')?.addEventListener('click', async () => {
     if (state.busy) return;
     const songs = [];
@@ -373,19 +438,28 @@
     state.busy = true;
     setBusy(button, true, 'Сохраняем…');
     setFeedback('ubmAdminFeedback', '', '');
+    const uploadedStreamUids = [];
     try {
       const files = [];
       for (let slot = 1; slot <= 3; slot++) {
         const photo = $('#ubmTrackPhoto' + slot).files?.[0];
         const recap = $('#ubmTrackRecap' + slot).files?.[0];
         if (photo) files.push({ name: 'photo' + slot, file: photo });
-        if (recap) files.push({ name: 'recap' + slot, file: recap });
+        if (recap) {
+          const uid = await uploadRecapToCloudflare(slot, recap);
+          uploadedStreamUids.push(uid);
+          songs[slot - 1].recap_stream_uid = uid;
+        }
       }
       await window.SpringVisionAPI.requestForm('admin_ubm_poll_save_tracks', { songs: JSON.stringify(songs) }, files);
+      uploadedStreamUids.length = 0;
       state.adminFieldsLoaded = false;
       await loadState();
-      setFeedback('ubmAdminFeedback', 'Все три песни сохранены.', 'success');
+      setFeedback('ubmAdminFeedback', 'Все три песни сохранены. Видео-рекапы размещены в Cloudflare Stream.', 'success');
     } catch (error) {
+      for (const uid of uploadedStreamUids) {
+        try { await api('admin_ubm_stream_delete', { uid }); } catch (_) {}
+      }
       setFeedback('ubmAdminFeedback', error.message || 'Не удалось сохранить песни.', 'error');
     } finally {
       state.busy = false;
@@ -410,6 +484,26 @@
     } finally {
       state.busy = false;
       if (state.data) renderState(state.data);
+    }
+  });
+
+  $('#ubmAdminStreamTest')?.addEventListener('click', async () => {
+    if (state.busy) return;
+    const button = $('#ubmAdminStreamTest');
+    state.busy = true;
+    setBusy(button, true, 'Проверяем…');
+    setFeedback('ubmAdminFeedback', 'Проверяем доступ к Cloudflare Stream…', '');
+    try {
+      const result = await api('admin_ubm_stream_test');
+      const cleanup = result.temporary_upload_deleted
+        ? 'Тестовую запись сразу удалили.'
+        : 'Временная ссылка истечёт через несколько минут.';
+      setFeedback('ubmAdminFeedback', 'Cloudflare Stream подключён: тестовая ссылка успешно создана. ' + cleanup, 'success');
+    } catch (error) {
+      setFeedback('ubmAdminFeedback', error.message || 'Не удалось проверить Cloudflare Stream.', 'error');
+    } finally {
+      state.busy = false;
+      if (state.data) renderAdmin(state.data);
     }
   });
 
