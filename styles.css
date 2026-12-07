@@ -1940,3 +1940,5 @@ html[data-theme="dark"] body.ubm-page-body .ubm-finalist-choice.is-auto-finalist
 .ubm-poll-track-recap{display:block;width:100%;max-height:320px;border-radius:13px;margin-top:12px;background:#111}
 .ubm-poll-track-editor input[type=file]{font-size:10px;padding:8px}
 .ubm-poll-track-editor small{display:block;color:var(--muted);font-size:9px;font-weight:500;margin-top:3px}
+
+.ubm-poll-track-recap-player{display:block;width:100%;aspect-ratio:16/9;min-height:180px;border:0;border-radius:13px;margin-top:12px;background:#111}
