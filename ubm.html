@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#e6eee4">
-  <meta name="description" content="Отбор SpringVision на United By Music: правила, заявки делегации и зрительское голосование.">
-  <title>Отбор SpringVision на UBM</title>
+  <meta name="description" content="Голосование SpringVision на United By Music. Три песни, один голос, промежуточные результаты.">
+  <title>SpringVision · United By Music</title>
   <link rel="icon" type="image/svg+xml" href="assets/brand/springvision-mark.svg">
   <script>
     try {
@@ -15,11 +15,11 @@
       }
     } catch (_) {}
   </script>
-  <link rel="stylesheet" href="styles.css?v=20261205-ubm-rounds-1">
+  <link rel="stylesheet" href="styles.css?v=20261207-ubm-single-vote-1">
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <script src="config.js?v=20261024-6"></script>
   <script src="api.js?v=20261129-archive-compact-2"></script>
-  <script defer src="ubm-page.js?v=20261205-ubm-rounds-1"></script>
+  <script defer src="ubm-page.js?v=20261207-ubm-single-vote-1"></script>
 </head>
 <body class="ubm-page-body">
   <div class="app-shell">
@@ -38,20 +38,20 @@
     <main class="ubm-page-main">
       <div class="ubm-page-heading">
         <div class="eyebrow"><span class="live-dot"></span> UNITED BY MUSIC · SPRINGVISION</div>
-        <h1>Сейчас идёт отбор <span>SpringVision на UBM</span></h1>
-        <p>На следующей неделе мы откроем регистрацию на наш отбор. Здесь собраны правила, состав делегации и порядок зрительского голосования.</p>
+        <h1>Три песни. Один голос. <span>Твой выбор решает.</span></h1>
+        <p>Организатор добавит три композиции и откроет голосование. Каждый участник может выбрать только одну песню. Промежуточные результаты доступны во время голосования.</p>
       </div>
 
-      <div class="ubm-hero">
+      <section class="ubm-hero ubm-poll-hero" aria-label="Формат голосования">
         <div class="ubm-hero-top">
-          <span class="ubm-live"><i aria-hidden="true"></i> ОТБОР SPRINGVISION</span>
+          <span class="ubm-live"><i aria-hidden="true"></i> SPRINGVISION POLL</span>
           <span class="ubm-hero-edition">UNITED BY MUSIC</span>
         </div>
         <div class="ubm-hero-main">
           <div class="ubm-hero-copy">
-            <div class="ubm-kicker">СПЕЦИАЛЬНЫЙ МУЗЫКАЛЬНЫЙ ОТБОР</div>
-            <h2>Пять заявок. Два тура. <span>Одна победа.</span></h2>
-            <p>Делегация SpringVision после одобрения автоматически проходит во второй тур. В первом туре из пользовательских заявок выбираются десять финалистов. Во втором туре к ним присоединяются до пяти заявок делегации.</p>
+            <div class="ubm-kicker">СПЕЦИАЛЬНОЕ ГОЛОСОВАНИЕ</div>
+            <h2>Одна песня. <span>Один решающий голос.</span></h2>
+            <p>Послушай все три варианта, выбери фаворита и отправь голос. После отправки изменить выбор или проголосовать ещё раз нельзя.</p>
           </div>
           <div class="ubm-emblem" aria-hidden="true">
             <span class="ubm-emblem-overline">SPRINGVISION</span><strong>UBM</strong>
@@ -59,171 +59,108 @@
           </div>
         </div>
         <div class="ubm-stat-row">
-          <div><strong>05</strong><span>заявок делегации</span></div>
-          <div><strong>02</strong><span>тура отбора</span></div>
-          <div><strong>до 15</strong><span>участников во втором туре</span></div>
-          <div><strong>50</strong><span>баллов зрителям</span></div>
+          <div><strong>03</strong><span>песни в голосовании</span></div>
+          <div><strong>01</strong><span>голос на человека</span></div>
+          <div><strong id="ubmTotalVotes">0</strong><span>голосов принято</span></div>
+          <div><strong id="ubmPollStatus">Загрузка</strong><span>статус голосования</span></div>
         </div>
-      </div>
+      </section>
 
-      <div class="ubm-content">
+      <section class="ubm-content ubm-poll-content" aria-labelledby="ubmTracksTitle">
         <div class="ubm-content-heading">
-          <div><div class="eyebrow">ПРАВИЛА ОТБОРА</div><h3>Два тура. Одна победная заявка.</h3></div>
-          <span class="ubm-format-pill">ФОРМАТ · 2 ТУРА</span>
+          <div>
+            <div class="eyebrow">СПИСОК УЧАСТНИКОВ</div>
+            <h3 id="ubmTracksTitle">Три песни на выбор</h3>
+            <p class="ubm-poll-section-note">Состав голосования задаётся организатором и не меняется после получения первого голоса.</p>
+          </div>
+          <span class="ubm-format-pill" id="ubmTrackCount">0 / 3 песни</span>
         </div>
-        <div class="ubm-round-grid">
-          <article class="ubm-round-card ubm-round-first">
-            <div class="ubm-round-top"><span class="ubm-round-number">01</span><span class="ubm-round-tag">ПЕРВЫЙ ТУР</span></div>
-            <h4>Отбор финалистов</h4>
-            <p>В первом туре участвуют только пользовательские заявки. Организаторы выберут <strong>10 финалистов</strong>. Заявки делегации этот этап пропускают.</p>
-            <div class="ubm-round-foot"><span>10</span><small>участников пройдут дальше</small></div>
-          </article>
-          <article class="ubm-round-card ubm-round-second">
-            <div class="ubm-round-top"><span class="ubm-round-number">02</span><span class="ubm-round-tag">ВТОРОЙ ТУР</span></div>
-            <h4>Борьба за первое место</h4>
-            <p>Десять финалистов первого тура и одобренные заявки делегации (до <strong>15 участников</strong> всего) соревнуются за победу. Победитель должен выиграть с отрывом <strong>не менее 100 баллов</strong>, иначе проводится дополнительный тур.</p>
-            <div class="ubm-round-foot"><span>+100</span><small>баллов для победы</small></div>
-          </article>
+        <div class="ubm-poll-track-grid" id="ubmTrackList" aria-live="polite">
+          <div class="ubm-info-card">Загружаем список песен…</div>
         </div>
+      </section>
 
-        <div class="ubm-rule-grid">
-          <article class="ubm-detail-card">
-            <div class="ubm-card-kicker">01 · ПОДАЧА ЗАЯВОК</div>
-            <h4>Два пути во второй тур</h4>
-            <ul>
-              <li>Каждая заявка должна соответствовать <a href="https://t.me/unitedbymusic04/14" target="_blank" rel="noopener noreferrer">официальным требованиям UBM ↗</a>.</li>
-              <li>Делегация SpringVision выдвигает <strong>5 заявок</strong>. После одобрения каждая автоматически проходит во второй тур и не участвует в первом.</li>
-              <li>Из пользовательских заявок в первом туре выбираются <strong>10 финалистов</strong>. Во втором туре они соревнуются вместе с делегацией.</li>
-              <li>Один человек может отправить не более <strong>3 заявок</strong>.</li>
-            </ul>
-          </article>
-          <article class="ubm-detail-card ubm-vote-card">
-            <div class="ubm-card-kicker">02 · ЗРИТЕЛЬСКОЕ ГОЛОСОВАНИЕ</div>
-            <h4>Твой голос решает</h4>
-            <div class="ubm-vote-budget"><strong>50</strong><span>баллов на одного зрителя</span></div>
-            <p>Голосование проводится только среди зрителей. Распредели все 50 баллов между заявками, но не более <strong>20 баллов на одну заявку</strong>.</p>
-            <div class="ubm-vote-limit"><span>Лимит на одну заявку</span><strong>20 баллов</strong></div>
-          </article>
+      <section class="ubm-operation-section ubm-poll-vote-section" id="ubmVoteSection" hidden aria-labelledby="ubmVoteTitle">
+        <div class="ubm-content-heading">
+          <div>
+            <div class="eyebrow">ТВОЙ ВЫБОР</div>
+            <h3 id="ubmVoteTitle">За какую песню голосуешь?</h3>
+            <p>Отметь одну композицию и подтверди свой выбор.</p>
+          </div>
+          <span class="ubm-format-pill" id="ubmVotingBadge">ГОЛОСОВАНИЕ</span>
         </div>
+        <div class="ubm-action-card">
+          <div class="ubm-poll-vote-options" id="ubmVoteOptions"></div>
+          <div class="ubm-form-footer">
+            <span id="ubmVoteHint">Можно выбрать только одну песню.</span>
+            <button class="button" type="button" id="ubmVoteSubmit" disabled>Отдать голос →</button>
+          </div>
+          <p class="ubm-feedback" id="ubmVoteFeedback" role="status" aria-live="polite"></p>
+        </div>
+      </section>
 
-        <section class="ubm-delegation" aria-labelledby="ubmEntriesTitle">
-          <div class="ubm-content-heading ubm-entries-heading">
-            <div><div class="eyebrow">НАША ДЕЛЕГАЦИЯ</div><h3 id="ubmEntriesTitle">Пять заявок делегации SpringVision</h3><p>После одобрения организаторами заявка сразу попадает во второй тур. В первом туре делегация не участвует.</p></div>
-            <span class="ubm-format-pill" id="ubmEntriesCount">Загружаем заявки…</span>
+      <section class="ubm-operation-section ubm-poll-results-section" id="ubmResultsSection" hidden aria-labelledby="ubmResultsTitle">
+        <div class="ubm-content-heading">
+          <div>
+            <div class="eyebrow" id="ubmResultsEyebrow">ПРОМЕЖУТОЧНЫЕ РЕЗУЛЬТАТЫ</div>
+            <h3 id="ubmResultsTitle">Как распределяются голоса</h3>
+            <p id="ubmResultsCaption">Таблица обновляется автоматически.</p>
           </div>
-          <div class="ubm-entry-progress" aria-hidden="true"><span id="ubmEntriesProgress"></span></div>
-          <div class="ubm-entry-grid" id="ubmEntries" aria-live="polite">
-            <article class="ubm-entry-card is-empty"><span class="ubm-entry-number">ЗАЯВКА 01</span><strong>Заявка готовится</strong><small>Делегация добавит её сюда</small></article>
-            <article class="ubm-entry-card is-empty"><span class="ubm-entry-number">ЗАЯВКА 02</span><strong>Заявка готовится</strong><small>Делегация добавит её сюда</small></article>
-            <article class="ubm-entry-card is-empty"><span class="ubm-entry-number">ЗАЯВКА 03</span><strong>Заявка готовится</strong><small>Делегация добавит её сюда</small></article>
-            <article class="ubm-entry-card is-empty"><span class="ubm-entry-number">ЗАЯВКА 04</span><strong>Заявка готовится</strong><small>Делегация добавит её сюда</small></article>
-            <article class="ubm-entry-card is-empty"><span class="ubm-entry-number">ЗАЯВКА 05</span><strong>Заявка готовится</strong><small>Делегация добавит её сюда</small></article>
-          </div>
-        </section>
+          <span class="ubm-format-pill" id="ubmResultsCount">0 голосов</span>
+        </div>
+        <div class="ubm-action-card">
+          <div class="ubm-poll-results-list" id="ubmPollResults" aria-live="polite"></div>
+          <p class="ubm-poll-results-footnote">Каждый голос учитывается один раз. Проценты показывают долю от всех принятых голосов.</p>
+        </div>
+      </section>
 
+      <section class="ubm-admin-console ubm-poll-admin" id="ubmAdminPanel" hidden aria-labelledby="ubmAdminTitle">
+        <div class="ubm-admin-console-heading">
+          <span class="ubm-admin-mark">ADMIN</span>
+          <div><div class="eyebrow">ПАНЕЛЬ ОРГАНИЗАТОРА</div><h3 id="ubmAdminTitle">Управление голосованием</h3></div>
+        </div>
+        <div class="ubm-admin-status" id="ubmAdminStatus">Загрузка настроек…</div>
 
-        <section class="ubm-operation-section" id="ubmCommunitySection">
-          <div class="ubm-content-heading">
-            <div><div class="eyebrow">ОТКРЫТЫЙ ОТБОР</div><h3>Заявки участников</h3><p>Один участник может отправить до трёх заявок. Каждую проверяют организаторы.</p></div>
-            <span class="ubm-format-pill" id="ubmApplicationStatus">Проверяем статус…</span>
+        <div class="ubm-admin-block">
+          <div class="ubm-subheading-row">
+            <h4>Три песни для голосования</h4>
+            <span>Ручное заполнение</span>
           </div>
-          <div class="ubm-action-card" id="ubmApplicationCard" hidden>
-            <div class="ubm-card-kicker">ПОДАТЬ ЗАЯВКУ · ДО 3 НА ЧЕЛОВЕКА</div>
-            <form id="ubmApplicationForm" class="ubm-form">
-              <div class="ubm-form-grid">
-                <label>Исполнитель<input id="ubmArtist" name="artist" maxlength="120" required placeholder="Имя исполнителя"></label>
-                <label>Название песни<input id="ubmSong" name="songTitle" maxlength="160" required placeholder="Название композиции"></label>
-              </div>
-              <label>Ссылка на песню / выступление<input id="ubmPerformanceUrl" name="performanceUrl" type="url" required placeholder="https://…"><small>Используй ссылку на официальное выступление, клип или аудиозапись.</small></label>
-              <div class="ubm-upload-grid">
-                <label>Рекап видео<input id="ubmRecap" name="recap" type="file" accept="video/mp4,video/webm,video/quicktime" required><small>MP4, WebM или MOV · до 50 МБ</small></label>
-                <label>Фото исполнителя<input id="ubmPerformerPhoto" name="performerPhoto" type="file" accept="image/jpeg,image/png,image/webp" required><small>JPG, PNG или WebP · до 10 МБ</small></label>
-              </div>
-              <div class="ubm-form-footer"><span id="ubmApplicationQuota">Отправлено: 0 из 3</span><button class="button" type="submit" id="ubmApplicationSubmit">Отправить заявку →</button></div>
-              <p class="ubm-feedback" id="ubmApplicationFeedback" role="status"></p>
-            </form>
-          </div>
-          <div class="ubm-info-card" id="ubmApplicationClosed">Приём заявок пока закрыт. Организаторы сообщат об открытии отдельно.</div>
-          <div class="ubm-my-applications" id="ubmMyApplications" hidden>
-            <div class="ubm-subheading-row"><h4>Мои заявки</h4><span id="ubmMyApplicationsCount"></span></div>
-            <div id="ubmMyApplicationsList" class="ubm-admin-list"></div>
-          </div>
-          <div class="ubm-public-entries">
-            <div class="ubm-subheading-row"><h4>Опубликованные участники</h4><span id="ubmCandidateCount"></span></div>
-            <div id="ubmCandidateList" class="ubm-candidate-grid"></div>
-          </div>
-        </section>
-
-        <section class="ubm-operation-section" id="ubmVotingSection" hidden>
-          <div class="ubm-content-heading">
-            <div><div class="eyebrow">ЗРИТЕЛЬСКОЕ ГОЛОСОВАНИЕ</div><h3 id="ubmVotingTitle">Поддержи финалистов</h3><p>Распредели 50 баллов. Одной заявке можно отдать не более 20.</p></div>
-            <span class="ubm-format-pill" id="ubmVotingRound">ТУР 01</span>
-          </div>
-          <div class="ubm-action-card">
-            <div class="ubm-vote-meter"><div><strong id="ubmVoteTotal">0</strong><span>из 50 баллов распределено</span></div><div class="ubm-vote-meter-track"><span id="ubmVoteMeterBar"></span></div></div>
-            <div id="ubmVoteCandidates" class="ubm-vote-list"></div>
-            <div class="ubm-form-footer"><span id="ubmVoteHint">Выбери минимум три заявки</span><button class="button" type="button" id="ubmVoteSubmit" disabled>Отправить голос →</button></div>
-            <p class="ubm-feedback" id="ubmVoteFeedback" role="status"></p>
-          </div>
-        </section>
-
-        <section class="ubm-operation-section" id="ubmResultsSection" hidden>
-          <div class="ubm-content-heading"><div><div class="eyebrow">ОФИЦИАЛЬНЫЕ ИТОГИ</div><h3>Результаты отбора</h3><p id="ubmResultsCaption">Итоги опубликованы организаторами.</p></div><span class="ubm-format-pill" id="ubmResultsRound"></span></div>
-          <div id="ubmPublicResults" class="ubm-results-list"></div>
-        </section>
-
-        <section class="ubm-admin-console" id="ubmAdminPanel" hidden>
-          <div class="ubm-admin-console-heading">
-            <div><div class="eyebrow"><span class="live-dot"></span> ДОСТУП ОРГАНИЗАТОРА</div><h3>Панель управления UBM</h3><p>Управление заявками, этапами, делегацией и телеголосованием. Результаты до публикации видны только администраторам.</p></div>
-            <span class="ubm-admin-mark">ADMIN</span>
-          </div>
-          <div class="ubm-admin-status" id="ubmAdminStatus">Загрузка состояния отбора…</div>
-          <div class="ubm-admin-controls">
-            <button type="button" class="button" id="ubmAdminToggleRegistration">Открыть приём заявок</button>
-            <button type="button" class="button button-ghost" id="ubmAdminOpenVoting">Открыть второй тур</button>
-            <button type="button" class="button button-ghost" id="ubmAdminCloseVoting" hidden>Закрыть телеголосование</button>
-            <button type="button" class="button button-ghost" id="ubmAdminRefresh">Обновить данные</button>
-          </div>
-          <div class="ubm-admin-block">
-            <div class="ubm-subheading-row"><h4>Заявки и модерация</h4><span id="ubmAdminApplicationCount"></span></div>
-            <div id="ubmAdminApplications" class="ubm-admin-list"></div>
-          </div>
-          <div class="ubm-admin-block">
-            <div class="ubm-subheading-row"><h4>Первый тур · выбор 10 пользовательских финалистов</h4><span id="ubmFinalistCount">0 / 10 + 0 авто</span></div>
-            <p class="ubm-admin-help">Выбери ровно десять одобренных пользовательских заявок. Одобренные заявки делегации не участвуют в первом туре и автоматически добавляются ко второму.</p>
-            <div id="ubmAdminFinalistChoices" class="ubm-finalist-choices"></div>
-            <button type="button" class="button" id="ubmAdminSaveFinalists">Зафиксировать 10 финалистов</button>
-          </div>
-          <div class="ubm-admin-block">
-            <div class="ubm-subheading-row"><h4>Телеголосование и результаты</h4><span id="ubmAdminBallots">0 голосов</span></div>
-            <div id="ubmAdminStandings" class="ubm-results-list"></div>
-            <div class="ubm-admin-controls ubm-admin-result-actions">
-              <button type="button" class="button" id="ubmAdminPublishResults" hidden>Опубликовать результаты тура</button>
-              <button type="button" class="button" id="ubmAdminExtraRound" hidden>Открыть дополнительный тур</button>
-              <button type="button" class="button" id="ubmAdminFinish" hidden>Опубликовать победителя и завершить отбор</button>
+          <p class="ubm-admin-help" id="ubmTrackEditHelp">Укажи исполнителя, название песни и ссылку для каждой позиции. Все три позиции обязательны.</p>
+          <div class="ubm-poll-admin-tracks">
+            <div class="ubm-poll-track-editor">
+              <span class="ubm-poll-track-editor-number">01</span>
+              <label>Исполнитель<input id="ubmTrackArtist1" type="text" maxlength="120" placeholder="Имя исполнителя"></label>
+              <label>Название песни<input id="ubmTrackTitle1" type="text" maxlength="160" placeholder="Название композиции"></label>
+              <label>Ссылка на песню<input id="ubmTrackUrl1" type="url" placeholder="https://…"></label>
             </div>
-            <p class="ubm-admin-help" id="ubmAdminMargin"></p>
+            <div class="ubm-poll-track-editor">
+              <span class="ubm-poll-track-editor-number">02</span>
+              <label>Исполнитель<input id="ubmTrackArtist2" type="text" maxlength="120" placeholder="Имя исполнителя"></label>
+              <label>Название песни<input id="ubmTrackTitle2" type="text" maxlength="160" placeholder="Название композиции"></label>
+              <label>Ссылка на песню<input id="ubmTrackUrl2" type="url" placeholder="https://…"></label>
+            </div>
+            <div class="ubm-poll-track-editor">
+              <span class="ubm-poll-track-editor-number">03</span>
+              <label>Исполнитель<input id="ubmTrackArtist3" type="text" maxlength="120" placeholder="Имя исполнителя"></label>
+              <label>Название песни<input id="ubmTrackTitle3" type="text" maxlength="160" placeholder="Название композиции"></label>
+              <label>Ссылка на песню<input id="ubmTrackUrl3" type="url" placeholder="https://…"></label>
+            </div>
           </div>
-          <div class="ubm-admin-block">
-            <div class="ubm-subheading-row"><h4>Пять заявок делегации SpringVision</h4><span>Ручное управление</span></div>
-            <p class="ubm-admin-help">Заполненные заявки получают статус «На проверке». После одобрения они автоматически становятся финалистами второго тура. В первом туре они не участвуют и никаких прав жюри не получают.</p>
-            <div id="ubmAdminDelegationSlots" class="ubm-delegation-admin-grid"></div>
+          <div class="ubm-admin-controls ubm-poll-admin-actions">
+            <button class="button button-ghost" type="button" id="ubmAdminSaveTracks">Сохранить три песни</button>
+            <button class="button" type="button" id="ubmAdminToggleVoting" disabled>Открыть голосование</button>
+            <button class="button button-ghost" type="button" id="ubmAdminRefresh">Обновить данные</button>
           </div>
-        </section>
-
-        <div class="ubm-detail-card ubm-rules-footer-card">
-          <div class="ubm-card-kicker">ПЕРЕД УЧАСТИЕМ</div>
-          <h4>Изучи требования United By Music</h4>
-          <p>Перед отправкой заявки обязательно проверь ограничения и условия организаторов UBM.</p>
-          <p style="margin-top:12px"><a href="https://t.me/unitedbymusic04/14" target="_blank" rel="noopener noreferrer">Открыть официальные правила UBM ↗</a></p>
+          <p class="ubm-feedback" id="ubmAdminFeedback" role="status" aria-live="polite"></p>
         </div>
-      </div>
-    </main>
+      </section>
 
-    <footer class="ubm-page-footer">
-      <span>SpringVision · Музыка без границ</span>
-      <a href="index.html#home">На главную ↑</a>
-    </footer>
+      <footer class="ubm-page-footer">
+        <span>SPRINGVISION · UNITED BY MUSIC</span>
+        <a href="index.html#home">Вернуться на главную ↗</a>
+      </footer>
+    </main>
   </div>
 </body>
 </html>
