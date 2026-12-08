@@ -759,20 +759,31 @@ async function saveVotingBallot(db: any, profile: any, kind: "jury" | "televote"
 async function handleRegistration(db: any, profile: any, token: string, chatId: number, telegramId: number, state: any, message: any, text: string, apiKey: string, model: string) {
   const data = state.data || {};
   const command = normalize(text);
+
   if (["назад", "предыдущий шаг", "вернуться"].includes(command)) {
-    const previous: Record<string, string> = { song: "artist", performanceurl: "song", verify: "performanceUrl", recap: "verify", photo: "recap", confirm: "photo" };
+    const previous: Record<string, string> = {
+      song: "artist",
+      performanceurl: "song",
+      verify: "performanceUrl",
+      recap: "verify",
+      photo: "recap",
+      confirm: "photo",
+    };
     if (state.step === "artist" && !state.countryReserved) previous.artist = "country";
     const next = previous[String(state.step || "").toLowerCase()];
     if (!next) {
-      await sendText(token, chatId, state.step === "artist" ? "Страна закреплена вашей резервацией, изменить её нельзя." : "Это первый шаг. Назад возвращаться некуда.");
+      await sendText(token, chatId, state.step === "artist"
+        ? "Страна закреплена вашей резервацией, изменить её нельзя."
+        : "Это первый шаг. Назад возвращаться некуда.");
       return;
     }
     const invalidated: Record<string, string[]> = {
-      country: ["countryCode", "artist", "songTitle", "performanceUrl", "recap", "performerPhoto"],
-      artist: ["artist", "songTitle", "performanceUrl", "recap", "performerPhoto"],
-      song: ["songTitle", "performanceUrl", "recap", "performerPhoto"],
+      country: ["countryCode", "artist", "songTitle", "performanceUrl", "youtubeMetadata", "identityVerification", "recap", "performerPhoto"],
+      artist: ["artist", "songTitle", "performanceUrl", "youtubeMetadata", "identityVerification", "recap", "performerPhoto"],
+      song: ["songTitle", "performanceUrl", "youtubeMetadata", "identityVerification", "recap", "performerPhoto"],
       performanceUrl: ["performanceUrl", "youtubeMetadata", "identityVerification", "recap", "performerPhoto"],
-      verify: ["youtubeMetadata", "identityVerification", "recap", "performerPhoto"],
+      // Going back from the recap keeps the already completed AI check visible.
+      verify: ["recap", "performerPhoto"],
       recap: ["recap", "performerPhoto"],
       photo: ["performerPhoto"],
     };
@@ -780,87 +791,248 @@ async function handleRegistration(db: any, profile: any, token: string, chatId: 
     state.data = data;
     state.step = next;
     await saveSession(db, telegramId, profile.id, state);
-    const prompts: Record<string, string> = { country: "Выберите свободную страну по номеру или названию.", artist: "Введите имя исполнителя.", song: "Введите название песни.", performanceUrl: "Пришлите ссылку на выступление или клип.", verify: "Ответьте «Подтвердить» или вернитесь к ссылке.", recap: "Повторно отправьте рекап как видео.", photo: "Повторно отправьте фотографию исполнителя." };
+    const prompts: Record<string, string> = {
+      country: "Выберите свободную страну по номеру или названию.",
+      artist: "Введите имя исполнителя.",
+      song: "Введите название песни.",
+      performanceUrl: "Пришлите ссылку на видео YouTube.",
+      verify: "Проверьте результат ИИ. Ответьте «Подтвердить» или выберите, что изменить.",
+      recap: "Повторно отправьте рекап как видео.",
+      photo: "Повторно отправьте фотографию исполнителя.",
+    };
     await sendText(token, chatId, "Возвращаемся на предыдущий шаг. " + prompts[next]);
-    if (next === "country") await sendNumberedList(token, chatId, "Свободные страны", state.countryOptions || [], (country: any, index: number) => (index + 1) + ". " + country.name + " (" + country.code + ")", 3200);
+    if (next === "country") {
+      await sendNumberedList(token, chatId, "Свободные страны", state.countryOptions || [],
+        (country: any, index: number) => (index + 1) + ". " + country.name + " (" + country.code + ")", 3200);
+    }
+    if (next === "verify") {
+      const metadata = data.youtubeMetadata;
+      const verification = data.identityVerification;
+      await sendText(token, chatId,
+        "Исполнитель: " + String(data.artist || "") +
+        "\nПесня: " + String(data.songTitle || "") +
+        "\nПроверка ИИ: " + verificationLabel(verification) +
+        (verification?.reason ? "\nКомментарий: " + verification.reason : "") +
+        (metadata ? "\nВидео YouTube: " + metadata.title + " · канал: " + metadata.author : "\nМетаданные YouTube недоступны") +
+        "\n\nИсходное написание не изменялось. Ответьте «Подтвердить» или выберите, что изменить.");
+    }
     return;
   }
+
+  if (["отмена", "cancel"].includes(command)) return cancelFlow(db, profile, telegramId, token, chatId);
+
   if (state.step === "country") {
-    const ai = await normalizeAnswer(apiKey, model, "country", text);
-    if (ai.intent === "cancel") return cancelFlow(db, profile, telegramId, token, chatId);
-    if (ai.intent === "help") {
+    if (["помощь", "help", "не понимаю", "что писать", "как это сделать"].includes(command)) {
       await sendText(token, chatId, "Выберите свободную страну по номеру или напишите её официальное название. Можно использовать код страны из скобок.");
       return;
     }
-    const country = await chooseCountryFromMessage(ai.value, state.countryOptions || [], apiKey, model);
+    const country = await chooseCountryFromMessage(text, state.countryOptions || [], apiKey, model);
     if (!country) {
       await sendText(token, chatId, "Не нашёл эту страну среди свободных. Отправьте номер из списка или точное название.");
       return;
     }
-    data.countryCode = country.code; state.data = data; state.step = "artist";
+    data.countryCode = country.code;
+    state.data = data;
+    state.step = "artist";
     await saveSession(db, telegramId, profile.id, state);
-    await sendText(token, chatId, "Страна: " + country.name + ".\n\nКак называется исполнитель?");
+    await sendText(token, chatId, "Страна: " + country.name + ".\n\nКак называется исполнитель? Напишите имя в исходном написании.");
     return;
   }
+
   if (state.step === "artist") {
-    const ai = await normalizeAnswer(apiKey, model, "artist", text);
-    if (ai.intent === "cancel") return cancelFlow(db, profile, telegramId, token, chatId);
-    if (ai.intent === "help") { await sendText(token, chatId, "Напишите сценическое имя или имя исполнителя. До 120 символов."); return; }
-    if (!ai.value || ai.value.length > 120) { await sendText(token, chatId, "Укажите имя исполнителя одним сообщением (до 120 символов)."); return; }
-    data.artist = ai.value; state.data = data; state.step = "song";
-    await saveSession(db, telegramId, profile.id, state); await sendText(token, chatId, "Название песни?"); return;
-  }
-  if (state.step === "song") {
-    const ai = await normalizeAnswer(apiKey, model, "song title", text);
-    if (ai.intent === "cancel") return cancelFlow(db, profile, telegramId, token, chatId);
-    if (ai.intent === "help") { await sendText(token, chatId, "Укажите точное название песни, до 160 символов."); return; }
-    if (!ai.value || ai.value.length > 160) { await sendText(token, chatId, "Укажите название песни (до 160 символов)."); return; }
-    data.songTitle = ai.value; state.data = data; state.step = "performanceUrl";
-    await saveSession(db, telegramId, profile.id, state);
-    await sendText(token, chatId, "Пришлите ссылку на полное выступление или видео песни на YouTube."); return;
-  }
-  if (state.step === "performanceUrl") {
-    const ai = await normalizeAnswer(apiKey, model, "YouTube performance URL", text);
-    if (ai.intent === "cancel") return cancelFlow(db, profile, telegramId, token, chatId);
-    if (ai.intent === "help") { await sendText(token, chatId, "Нужна полная ссылка на видео выступления или клипа, например https://www.youtube.com/watch?v=…"); return; }
-    if (ai.value.length > 2048) { await sendText(token, chatId, "Ссылка слишком длинная. Отправьте URL до 2048 символов."); return; }
-    let url: URL | null = null;
-    try { url = new URL(ai.value); } catch { url = null; }
-    if (!url || !["http:", "https:"].includes(url.protocol)) {
-      await sendText(token, chatId, "Это не похоже на ссылку. Отправьте полный URL, начинающийся с https://."); return;
+    if (["помощь", "help"].includes(command)) {
+      await sendText(token, chatId, "Напишите точное имя или сценическое имя исполнителя. До 120 символов. Я сохраню написание без автокоррекции.");
+      return;
     }
-    data.performanceUrl = url.toString(); state.data = data; state.step = "recap";
+    const value = String(text || "").trim();
+    if (!value || value.length > 120) {
+      await sendText(token, chatId, "Укажите имя исполнителя одним сообщением (до 120 символов).");
+      return;
+    }
+    data.artist = value;
+    delete data.songTitle;
+    delete data.performanceUrl;
+    delete data.youtubeMetadata;
+    delete data.identityVerification;
+    delete data.recap;
+    delete data.performerPhoto;
+    state.data = data;
+    state.step = "song";
     await saveSession(db, telegramId, profile.id, state);
-    await sendText(token, chatId, "Теперь отправьте 30-секундный рекап именно как видео, чтобы Telegram передал длительность ролика. MP4, WebM или MOV, до 20 МБ."); return;
+    await sendText(token, chatId, "Название песни? Напишите его в исходном написании. ИИ проверит соответствие, но не будет переписывать текст.");
+    return;
   }
+
+  if (state.step === "song") {
+    if (["помощь", "help"].includes(command)) {
+      await sendText(token, chatId, "Укажите точное название композиции, до 160 символов. Регистр, диакритика и оригинальное написание будут сохранены.");
+      return;
+    }
+    const value = String(text || "").trim();
+    if (!value || value.length > 160) {
+      await sendText(token, chatId, "Укажите название песни одним сообщением (до 160 символов).");
+      return;
+    }
+    data.songTitle = value;
+    delete data.performanceUrl;
+    delete data.youtubeMetadata;
+    delete data.identityVerification;
+    delete data.recap;
+    delete data.performerPhoto;
+    state.data = data;
+    state.step = "performanceUrl";
+    await saveSession(db, telegramId, profile.id, state);
+    await sendText(token, chatId, "Пришлите прямую ссылку на видео выступления или клипа на YouTube.");
+    return;
+  }
+
+  if (state.step === "performanceUrl") {
+    if (["помощь", "help"].includes(command)) {
+      await sendText(token, chatId, "Нужна прямая ссылка именно на ролик YouTube: youtube.com/watch?v=…, youtu.be/… или youtube.com/shorts/….");
+      return;
+    }
+    const rawUrl = String(text || "").trim();
+    if (!rawUrl || rawUrl.length > 2048) {
+      await sendText(token, chatId, "Отправьте одну полную ссылку YouTube длиной до 2048 символов.");
+      return;
+    }
+    let url: URL | null = null;
+    try { url = new URL(rawUrl); } catch { url = null; }
+    if (!url || !["http:", "https:"].includes(url.protocol)) {
+      await sendText(token, chatId, "Это не похоже на ссылку. Отправьте полный URL, начинающийся с https://.");
+      return;
+    }
+    const host = url.hostname.toLowerCase();
+    const isYoutubeHost = host === "youtu.be" || host === "youtube.com" ||
+      host.endsWith(".youtube.com") || host === "youtube-nocookie.com" ||
+      host.endsWith(".youtube-nocookie.com");
+    const hasVideoId = host === "youtu.be"
+      ? url.pathname.split("/").filter(Boolean).length === 1
+      : Boolean(url.searchParams.get("v")) || /^\/(embed|shorts|live)\/[^/?#]+/.test(url.pathname);
+    if (!isYoutubeHost || !hasVideoId || url.username || url.password) {
+      await sendText(token, chatId, "Нужна прямая ссылка именно на видео YouTube: youtube.com/watch?v=…, youtu.be/… или youtube.com/shorts/…. Канал или главная страница не подойдут.");
+      return;
+    }
+
+    data.performanceUrl = url.toString();
+    delete data.youtubeMetadata;
+    delete data.identityVerification;
+    state.data = data;
+    await sendText(token, chatId, "Сверяю исполнителя и название песни с данными YouTube и знаниями ИИ. Исходные строки остаются без изменений.");
+
+    const metadata = await getYoutubeMetadata(data.performanceUrl);
+    const verification = await verifyArtistAndSong(apiKey, model, data.artist, data.songTitle, metadata);
+    data.youtubeMetadata = metadata;
+    data.identityVerification = verification;
+    state.data = data;
+    state.step = "verify";
+    await saveSession(db, telegramId, profile.id, state);
+
+    await sendText(token, chatId,
+      "Проверка музыкальной заявки\n\n" +
+      "Исполнитель: " + data.artist +
+      "\nПесня: " + data.songTitle +
+      "\nРезультат ИИ: " + verificationLabel(verification) +
+      (verification.reason ? "\nКомментарий: " + verification.reason : "") +
+      (metadata ? "\n\nНазвание ролика: " + metadata.title + "\nКанал YouTube: " + metadata.author : "\n\nМетаданные YouTube получить не удалось.") +
+      "\n\nЯ не исправлял, не переводил и не переписывал имя или название. " +
+      "Ответьте «Подтвердить», чтобы оставить исходные данные, либо напишите «Изменить исполнителя», «Изменить песню» или «Изменить ссылку».");
+    return;
+  }
+
+  if (state.step === "verify") {
+    if (["подтвердить", "подтверждаю", "продолжить", "continue", "оставить как есть", "да", "верно"].includes(command)) {
+      state.step = "recap";
+      await saveSession(db, telegramId, profile.id, state);
+      await sendText(token, chatId, "Исходные данные подтверждены и оставлены без изменений. Теперь отправьте рекап не длиннее 30 секунд как видео MP4, WebM или MOV (до 20 МБ).");
+      return;
+    }
+    if (["изменить исполнителя", "исполнитель"].includes(command)) {
+      for (const key of ["artist", "songTitle", "performanceUrl", "youtubeMetadata", "identityVerification", "recap", "performerPhoto"]) delete data[key];
+      state.data = data;
+      state.step = "artist";
+      await saveSession(db, telegramId, profile.id, state);
+      await sendText(token, chatId, "Введите имя исполнителя заново. Я сохраню его ровно в том написании, которое вы отправите.");
+      return;
+    }
+    if (["изменить песню", "песня", "изменить название"].includes(command)) {
+      for (const key of ["songTitle", "performanceUrl", "youtubeMetadata", "identityVerification", "recap", "performerPhoto"]) delete data[key];
+      state.data = data;
+      state.step = "song";
+      await saveSession(db, telegramId, profile.id, state);
+      await sendText(token, chatId, "Введите название песни заново. Я сохраню его ровно в том написании, которое вы отправите.");
+      return;
+    }
+    if (["изменить ссылку", "ссылка", "изменить видео"].includes(command)) {
+      for (const key of ["performanceUrl", "youtubeMetadata", "identityVerification", "recap", "performerPhoto"]) delete data[key];
+      state.data = data;
+      state.step = "performanceUrl";
+      await saveSession(db, telegramId, profile.id, state);
+      await sendText(token, chatId, "Пришлите другую прямую ссылку на видео YouTube.");
+      return;
+    }
+    await sendText(token, chatId, "Ответьте «Подтвердить» или выберите, что изменить: «Изменить исполнителя», «Изменить песню», «Изменить ссылку».");
+    return;
+  }
+
   if (state.step === "recap") {
     const file = attachmentFromMessage(message, "recap");
-    if (!file) { await sendText(token, chatId, "Жду видео рекапа. Отправьте MP4, WebM или MOV именно как видео, а не как документ."); return; }
-    if (!file.duration) { await sendText(token, chatId, "Не удалось определить длительность. Отправьте ролик именно как видео, не как документ."); return; }
-    if (file.duration > 30) { await sendText(token, chatId, "Рекап длится " + file.duration + " секунд. Нужен ролик не длиннее 30 секунд. Обрежьте его и отправьте снова."); return; }
-    if (file.fileSize && file.fileSize > 20 * 1024 * 1024) { await sendText(token, chatId, "Рекап больше 20 МБ. Сожмите видео до 20 МБ или меньше."); return; }
-    data.recap = file; state.data = data; state.step = "photo";
+    if (!file) {
+      await sendText(token, chatId, "Жду видео рекапа. Отправьте MP4, WebM или MOV именно как видео, а не как документ.");
+      return;
+    }
+    if (!file.duration) {
+      await sendText(token, chatId, "Не удалось определить длительность. Отправьте ролик именно как видео, не как документ.");
+      return;
+    }
+    if (file.duration > 30) {
+      await sendText(token, chatId, "Рекап длится " + file.duration + " секунд. Нужен ролик не длиннее 30 секунд. Обрежьте его и отправьте снова.");
+      return;
+    }
+    if (file.fileSize && file.fileSize > 20 * 1024 * 1024) {
+      await sendText(token, chatId, "Рекап больше 20 МБ. Сожмите видео до 20 МБ или меньше.");
+      return;
+    }
+    data.recap = file;
+    state.data = data;
+    state.step = "photo";
     await saveSession(db, telegramId, profile.id, state);
-    await sendText(token, chatId, "Рекап принят. Теперь отправьте фотографию исполнителя (JPG, PNG или WebP)."); return;
+    await sendText(token, chatId, "Рекап принят. Теперь отправьте фотографию исполнителя (JPG, PNG или WebP).");
+    return;
   }
+
   if (state.step === "photo") {
     const file = attachmentFromMessage(message, "photo");
-    if (!file) { await sendText(token, chatId, "Жду фотографию исполнителя. Отправьте обычное фото или файл JPG/PNG/WebP."); return; }
-    if (file.fileSize && file.fileSize > 10 * 1024 * 1024) { await sendText(token, chatId, "Фото больше 10 МБ. Уменьшите его и отправьте снова."); return; }
-    data.performerPhoto = file; state.data = data; state.step = "confirm";
+    if (!file) {
+      await sendText(token, chatId, "Жду фотографию исполнителя. Отправьте обычное фото или файл JPG/PNG/WebP.");
+      return;
+    }
+    if (file.fileSize && file.fileSize > 10 * 1024 * 1024) {
+      await sendText(token, chatId, "Фото больше 10 МБ. Уменьшите его и отправьте снова.");
+      return;
+    }
+    data.performerPhoto = file;
+    state.data = data;
+    state.step = "confirm";
     await saveSession(db, telegramId, profile.id, state);
     const country = (state.countryOptions || []).find((c: any) => c.code === data.countryCode);
     await sendText(token, chatId,
-      "Проверьте заявку:\n\nСезон: " + data.seasonTitle + "\nСтрана: " + (country?.name || data.countryCode) +
-      "\nИсполнитель: " + data.artist + "\nПесня: " + data.songTitle + "\nВидео: " + data.performanceUrl +
+      "Проверьте заявку:\n\nСезон: " + data.seasonTitle +
+      "\nСтрана: " + (country?.name || data.countryCode) +
+      "\nИсполнитель: " + data.artist +
+      "\nПесня: " + data.songTitle +
+      "\nВидео: " + data.performanceUrl +
+      "\nПроверка ИИ: " + verificationLabel(data.identityVerification) +
+      (data.identityVerification?.reason ? "\nКомментарий ИИ: " + data.identityVerification.reason : "") +
       "\nРекап: прикреплён\nФото: прикреплено\n\nОтправить заявку на модерацию? Ответьте «Подтвердить» или «Отмена».");
     return;
   }
+
   if (state.step === "confirm") {
-    const answer = normalize(text);
-    if (["отмена", "нет", "не отправлять", "cancel"].includes(answer)) return cancelFlow(db, profile, telegramId, token, chatId);
-    if (!["да", "подтвердить", "отправить", "подтверждаю", "yes"].includes(answer)) {
-      await sendText(token, chatId, "Ответьте «Подтвердить», чтобы отправить заявку, или «Отмена», чтобы её удалить."); return;
+    if (["отмена", "нет", "не отправлять", "cancel"].includes(command)) return cancelFlow(db, profile, telegramId, token, chatId);
+    if (!["да", "подтвердить", "отправить", "подтверждаю", "yes"].includes(command)) {
+      await sendText(token, chatId, "Ответьте «Подтвердить», чтобы отправить заявку, или «Отмена», чтобы отказаться.");
+      return;
     }
     await sendText(token, chatId, "Проверяю данные и загружаю вложения…");
     const result = await submitRegistration(db, profile, token, state);
@@ -870,7 +1042,10 @@ async function handleRegistration(db: any, profile: any, token: string, chatId: 
     } else {
       await sendText(token, chatId, "✅ Заявка отправлена на модерацию.\nНомер записи: " + result.id + "\nСтатус: " + result.status + ".\n\nОрганизаторы рассмотрят её в панели SpringVision.");
     }
+    return;
   }
+
+  await sendText(token, chatId, "Не удалось определить текущий шаг регистрации. Нажмите «Продолжить» или «Отмена».");
 }
 
 async function handleVoting(db: any, profile: any, token: string, chatId: number, telegramId: number, state: any, text: string, apiKey: string, model: string) {
@@ -900,15 +1075,14 @@ async function handleVoting(db: any, profile: any, token: string, chatId: number
   if (state.step !== "target") {
     await sendText(token, chatId, "Сценарий голосования повреждён. Нажмите «Отмена» и начните заново."); return;
   }
-  const ai = await normalizeAnswer(apiKey, model, "country, artist, song or number from the voting list", text);
-  if (ai.intent === "cancel") return cancelFlow(db, profile, telegramId, token, chatId);
-  if (ai.intent === "help") {
+  const command = normalize(text);
+  if (["помощь", "help", "не понимаю", "что писать", "как это сделать"].includes(command)) {
     const point = POINTS[(state.data.votes || []).length];
     await sendText(token, chatId, "Сейчас выбирается страна для " + point + " баллов. Напишите номер, страну, имя исполнителя или название песни из списка в начале голосования.");
     return;
   }
   const targets = state.targets || [];
-  const selected = await chooseSubmissionFromMessage(ai.value, targets, apiKey, model);
+  const selected = await chooseSubmissionFromMessage(text, targets, apiKey, model);
   if (!selected) { await sendText(token, chatId, "Не смог однозначно определить страну. Отправьте её номер из списка или точное название."); return; }
   const votes = Array.isArray(state.data.votes) ? state.data.votes : [];
   if (votes.some((vote: any) => vote.submissionId === selected.id)) {
@@ -1083,23 +1257,16 @@ Deno.serve(async (request: Request) => {
   }).select("update_id").maybeSingle();
 
   if (claimed.error?.code === "23505") {
+    // At-most-once processing: never replay an update whose handler may already
+    // have advanced a conversation state before a delivery failure or runtime restart.
     const previous = await db.from("springvision_assistant_updates")
-      .select("status,processing_started_at").eq("update_id", updateId).maybeSingle();
+      .select("status").eq("update_id", updateId).maybeSingle();
     if (previous.error) return json({ ok: false, error: "Temporary database error." }, 503);
-    if (!previous.data) return json({ ok: false, error: "Update claim could not be recovered." }, 503);
-    if (previous.data.status === "processed") return json({ ok: true, duplicate: true });
-    const ageMs = Date.now() - Date.parse(previous.data.processing_started_at || "");
-    if (previous.data.status === "processing" && Number.isFinite(ageMs) && ageMs < 180000) {
-      return json({ ok: false, error: "Update is still processing." }, 503);
-    }
-    const reclaimed = await db.from("springvision_assistant_updates").update({
-      status: "processing",
-      processing_started_at: new Date().toISOString(),
-      processed_at: null,
-      last_error: null,
-    }).eq("update_id", updateId).neq("status", "processed").select("update_id").maybeSingle();
-    if (reclaimed.error) return json({ ok: false, error: "Could not reclaim update." }, 503);
-    if (!reclaimed.data) return json({ ok: true, duplicate: true });
+    return json({
+      ok: true,
+      duplicate: true,
+      state: previous.data?.status || "unknown",
+    });
   } else if (claimed.error) {
     console.error("Assistant update claim failed:", claimed.error.message);
     return json({ ok: false, error: "Temporary database error." }, 503);
@@ -1122,7 +1289,8 @@ Deno.serve(async (request: Request) => {
     if (callback?.data === "check_link") await telegramCall(token, "answerCallbackQuery", { callback_query_id: callback.id });
     const text = String(message?.text || (callback?.data === "check_link" ? "Проверить привязку" : "")).trim();
     if (!message && callback?.data !== "check_link") return await finish({ ok: true, ignored: true });
-    if (text.startsWith("/start") || text === "Начать") {
+    const incomingCommand = String(text.split(/\s+/)[0] || "").split("@")[0].toLowerCase();
+    if (incomingCommand === "/start" || text === "Начать") {
       const existingLink = await findLink(db, telegramId);
       if (existingLink) {
         const existingProfile = await loadProfile(db, telegramId);
@@ -1231,7 +1399,9 @@ Deno.serve(async (request: Request) => {
       }).eq("update_id", updateId);
       if (failure.error) console.error("Could not mark failed webhook update:", failure.error.message);
       console.error("Could not deliver assistant error response:", deliveryError);
-      return json({ ok: false, error: "Temporary delivery failure." }, 503);
+      // A retry could reinterpret the same text as the next form field because
+      // earlier state writes may already have committed. Acknowledge this update.
+      return json({ ok: true, handled: "delivery_unavailable" });
     }
   }
 });
