@@ -78,6 +78,7 @@ async function askOpenRouter(apiKey: string, model: string, system: string, user
         { role: "user", content: user },
       ],
       response_format: { type: "json_object" },
+      provider: { require_parameters: true },
       temperature: 0.1,
       max_tokens: 220,
     }),
@@ -727,7 +728,6 @@ async function handleRegistration(db: any, profile: any, token: string, chatId: 
       await sendText(token, chatId, "Выберите свободную страну по номеру или напишите её официальное название. Можно использовать код страны из скобок.");
       return;
     }
-    if (ai.intent === "help") { await sendText(token, chatId, "Выберите страну из списка по номеру, названию или коду в скобках."); return; }
     const country = await chooseCountryFromMessage(ai.value, state.countryOptions || [], apiKey, model);
     if (!country) {
       await sendText(token, chatId, "Не нашёл эту страну среди свободных. Отправьте номер из списка или точное название.");
@@ -1022,8 +1022,8 @@ Deno.serve(async (request: Request) => {
         await sendText(token, chatId, "Привязка подтверждена, но профиль SpringVision не найден. Откройте основное мини-приложение один раз и вернитесь сюда.");
         return json({ ok: true });
       }
-      await saveSession(db, telegramId, profile.id, {});
-      await sendText(token, chatId, "✅ Аккаунт привязан.\nЗдравствуйте, " + (profile.display_name || "участник") + "!\n\nВыберите нужное действие:", KEYBOARD);
+      await sendText(token, chatId, "✅ Аккаунт привязан.\nЗдравствуйте, " + (profile.display_name || "участник") + "! Проверяю сохранённый прогресс…", KEYBOARD);
+      await resumeConversation(db, profile, telegramId, token, chatId);
       return json({ ok: true });
     }
     const link = await findLink(db, telegramId);
@@ -1046,6 +1046,22 @@ Deno.serve(async (request: Request) => {
       return json({ ok: true });
     }
     const state = await getSession(db, telegramId, profile.id);
+    const menuAction = normalize(text);
+    const actionFlow =
+      ["регистрация", "заявка"].includes(menuAction) ? "registration" :
+      ["жюри", "голос жюри"].includes(menuAction) ? "jury" :
+      ["телеголосование", "телеголос"].includes(menuAction) ? "televote" : null;
+    if (state.flow && actionFlow) {
+      if (state.flow === actionFlow) {
+        await resumeConversation(db, profile, telegramId, token, chatId);
+      } else {
+        await sendText(token, chatId,
+          "У вас уже есть незавершённый сценарий: " +
+          (state.flow === "registration" ? "регистрация" : state.flow === "jury" ? "голосование жюри" : "телеголосование") +
+          ". Чтобы не потерять введённые данные, сначала нажмите «Продолжить» или «Отмена». Новый сценарий пока не запущен.");
+      }
+      return json({ ok: true });
+    }
     if (state.flow === "registration") {
       await handleRegistration(db, profile, token, chatId, telegramId, state, message || {}, text, openRouterKey, model);
     } else if (state.flow === "jury" || state.flow === "televote") {
