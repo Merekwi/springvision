@@ -412,15 +412,29 @@ async function beginVoting(db: any, profile: any, telegramId: number, token: str
       return;
     }
   }
+  let replaceExisting = false;
+  if (kind === "jury") {
+    const previousVotes = await db.from("jury_votes").select("is_random_fallback")
+      .eq("season_id", season.id).eq("juror_id", profile.id).limit(10);
+    if (previousVotes.error) throw new Error("Не удалось проверить ранее отправленные оценки жюри.");
+    const priorRows = previousVotes.data || [];
+    if (priorRows.some((row: any) => row.is_random_fallback)) {
+      await sendText(token, chatId, "Для вашего места жюри уже назначены автоматические оценки. Этот бюллетень нельзя заменить.");
+      return;
+    }
+    replaceExisting = priorRows.length > 0;
+  }
   const result = await getBallotTargets(db, season.id, profile.id, kind);
   const state = {
     flow: kind, step: "target",
-    data: { seasonId: season.id, seasonTitle: season.title, votes: [] },
+    data: { seasonId: season.id, seasonTitle: season.title, votes: [], replaceExisting },
     targets: result.targets,
   };
   await saveSession(db, telegramId, profile.id, state);
   await sendText(token, chatId,
-    (kind === "jury" ? "Голосование жюри" : "Телеголосование") + " · «" + season.title + "»\n\nРаспределите баллы по системе SpringVision: 12, 10, 8–1. Каждый балл выдаётся один раз, одной стране нельзя поставить две оценки.\n\nСначала выберите страну для " + POINTS[0] + " баллов. Можно отправить номер или название из списка ниже.");
+    (kind === "jury" ? "Голосование жюри" : "Телеголосование") + " · «" + season.title + "»\n\nРаспределите баллы по системе SpringVision: 12, 10, 8–1. Каждый балл выдаётся один раз, одной стране нельзя поставить две оценки." +
+    (replaceExisting ? "\n\n⚠️ У вас уже есть бюллетень. После подтверждения новые оценки заменят предыдущие." : "") +
+    "\n\nСначала выберите страну для " + POINTS[0] + " баллов. Можно отправить номер или название из списка ниже.");
   await sendNumberedList(token, chatId, "Участники голосования", result.targets,
     (row: any, index: number) => (index + 1) + ". " + submissionCountry(row) + " — " + row.artist + " / " + row.song_title, 3200);
 }
@@ -578,6 +592,12 @@ async function saveVotingBallot(db: any, profile: any, kind: "jury" | "televote"
     const ownId = membership.data.submission_id || ownSubmission.data?.id || null;
     if ((targetResult.data || []).some((row: any) => String(row.id) === String(ownId) || String(row.user_id) === String(profile.id))) {
       throw new Error("Жюри не может голосовать за собственную страну.");
+    }
+    const previousVotes = await db.from("jury_votes").select("is_random_fallback")
+      .eq("season_id", seasonId).eq("juror_id", profile.id).limit(10);
+    if (previousVotes.error) throw new Error("Не удалось проверить предыдущий бюллетень жюри.");
+    if ((previousVotes.data || []).some((row: any) => row.is_random_fallback)) {
+      throw new Error("Для вашего места жюри уже назначены автоматические оценки. Заменить их нельзя.");
     }
     const saved = await db.rpc("replace_springvision_jury_ballot", {
       p_season_id: seasonId, p_juror_id: profile.id,
@@ -759,10 +779,6 @@ async function handleVoting(db: any, profile: any, token: string, chatId: number
   if (ai.intent === "cancel") return cancelFlow(db, profile, telegramId, token, chatId);
   if (ai.intent === "help") {
     const point = POINTS[(state.data.votes || []).length];
-    await sendText(token, chatId, "Сейчас нужно выбрать страну для " + point + " баллов. Отправьте номер из списка или название страны."); return;
-  }
-  if (ai.intent === "help") {
-    const point = POINTS[(state.data.votes || []).length];
     await sendText(token, chatId, "Сейчас выбирается страна для " + point + " баллов. Напишите номер, страну, имя исполнителя или название песни из списка в начале голосования.");
     return;
   }
@@ -824,9 +840,9 @@ async function sendUserStatus(db: any, profile: any, token: string, chatId: numb
       .eq("season_id", season.id).eq("juror_id", profile.id).limit(10);
     if (voteRows.error) throw new Error("Не удалось проверить бюллетень жюри.");
     const hasManual = (voteRows.data || []).some((v: any) => !v.is_random_fallback);
-    const hasFallback = (voteRows.data || []).length > 0 && !hasManual;
+    const hasFallback = (voteRows.data || []).some((v: any) => v.is_random_fallback);
     lines.push("Жюри: " + (juryActuallyOpen
-      ? (hasManual ? "бюллетень отправлен (его можно заменить до закрытия)." : hasFallback ? "голос назначен автоматически." : "голос ещё не отправлен.")
+      ? (hasFallback ? "обнаружены автоматически назначенные оценки, замену нужно согласовать с организатором." : hasManual ? "бюллетень отправлен (его можно заменить до закрытия)." : "голос ещё не отправлен.")
       : "голосование закрыто."));
   } else {
     lines.push("Жюри: вы не назначены в состав жюри этого сезона.");
@@ -868,7 +884,6 @@ Deno.serve(async (request: Request) => {
         const baseUrl = supabaseUrl.endsWith("/") ? supabaseUrl.slice(0, -1) : supabaseUrl;
         const webhookUrl = baseUrl + "/functions/v1/springvision-assistant";
         const expectedSecret = await sha256Hex("SpringVision Assistant webhook v1:" + token);
-        const info = await telegramCall(token, "getWebhookInfo");
         await telegramCall(token, "setWebhook", {
           url: webhookUrl,
           secret_token: expectedSecret,
@@ -910,7 +925,8 @@ Deno.serve(async (request: Request) => {
   const from = message?.from || callback?.from;
   const chatId = Number(message?.chat?.id || callback?.message?.chat?.id || 0);
   const telegramId = Number(from?.id || 0);
-  if (!chatId || !telegramId || (message?.chat?.type && message.chat.type !== "private")) return json({ ok: true, ignored: true });
+  const chatType = message?.chat?.type || callback?.message?.chat?.type || "";
+  if (!chatId || !telegramId || (chatType && chatType !== "private")) return json({ ok: true, ignored: true });
   const db = createClient(supabaseUrl, serviceRoleKey, { auth: { persistSession: false, autoRefreshToken: false } });
   const claimed = await db.from("springvision_assistant_updates").insert({ update_id: updateId }).select("update_id").maybeSingle();
   if (claimed.error?.code === "23505") return json({ ok: true, duplicate: true });
