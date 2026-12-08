@@ -5,8 +5,9 @@ const POINTS = [12, 10, 8, 7, 6, 5, 4, 3, 2, 1];
 const PRIMARY_BOT_USERNAME = "SpringVisionnbot";
 const KEYBOARD = {
   keyboard: [
-    [{ text: "Регистрация" }, { text: "Жюри" }],
-    [{ text: "Телеголосование" }, { text: "Помощь" }],
+    [{ text: "Продолжить" }, { text: "Регистрация" }],
+    [{ text: "Жюри" }, { text: "Телеголосование" }],
+    [{ text: "Статус" }, { text: "Помощь" }],
     [{ text: "Проверить привязку" }, { text: "Отмена" }],
   ],
   resize_keyboard: true,
@@ -196,6 +197,62 @@ async function getSession(db: any, telegramId: number, profileId: string) {
     return {} as Record<string, any>;
   }
   return (result.data.state && typeof result.data.state === "object" ? result.data.state : {}) as Record<string, any>;
+}
+
+async function resumeConversation(db: any, profile: any, telegramId: number, token: string, chatId: number) {
+  const state = await getSession(db, telegramId, profile.id);
+  if (!state.flow) {
+    await sendText(token, chatId, "У вас нет незавершённого сценария. Выберите действие:", KEYBOARD);
+    return;
+  }
+  if (state.flow === "registration") {
+    const data = state.data || {};
+    const prompts: Record<string, string> = {
+      country: "Продолжим регистрацию. Выберите страну по номеру или названию из списка ниже.",
+      artist: "Продолжим регистрацию. Как называется исполнитель?",
+      song: "Продолжим регистрацию. Как называется песня?",
+      performanceUrl: "Продолжим регистрацию. Пришлите ссылку на выступление или клип.",
+      recap: "Продолжим регистрацию. Отправьте 30-секундный рекап как видео MP4, WebM или MOV (до 20 МБ).",
+      photo: "Продолжим регистрацию. Отправьте фотографию исполнителя (JPG, PNG или WebP, до 10 МБ).",
+      confirm: "Вы остановились на подтверждении заявки. Проверьте данные ниже и подтвердите отправку или отмените её.",
+    };
+    let message = prompts[String(state.step || "")] || "Регистрация сохранена. Продолжим с последнего шага.";
+    if (state.step === "confirm") {
+      const country = (state.countryOptions || []).find((c: any) => c.code === data.countryCode);
+      message += "\n\nСезон: " + data.seasonTitle + "\nСтрана: " + (country?.name || data.countryCode) +
+        "\nИсполнитель: " + data.artist + "\nПесня: " + data.songTitle + "\nВидео: " + data.performanceUrl +
+        "\nРекап: " + (data.recap ? "прикреплён" : "не прикреплён") +
+        "\nФото: " + (data.performerPhoto ? "прикреплено" : "не прикреплено") +
+        "\n\nОтветьте «Подтвердить» или «Отмена».";
+    }
+    await sendText(token, chatId, message);
+    if (state.step === "country") {
+      await sendNumberedList(token, chatId, "Свободные страны", state.countryOptions || [],
+        (country: any, index: number) => (index + 1) + ". " + country.name + " (" + country.code + ")", 3200);
+    }
+    return;
+  }
+  if (state.flow === "jury" || state.flow === "televote") {
+    const votes = Array.isArray(state.data?.votes) ? state.data.votes : [];
+    const kind = state.flow === "jury" ? "жюри" : "телеголосование";
+    if (state.step === "confirm") {
+      const summary = votes.map((vote: any) => {
+        const row = (state.targets || []).find((item: any) => String(item.id) === String(vote.submissionId));
+        return vote.points + " — " + (row ? submissionCountry(row) : "Страна");
+      }).join("\n");
+      await sendText(token, chatId, "Вы остановились на подтверждении бюллетеня " + kind + ".\n\n" + summary +
+        "\n\nОтветьте «Подтвердить» или «Отмена».");
+      return;
+    }
+    const point = POINTS[votes.length];
+    await sendText(token, chatId, "Продолжим голосование " + kind + " в сезоне «" + state.data.seasonTitle +
+      "». Следующая оценка: " + point + " баллов. Напишите номер, страну, исполнителя или название песни. «Назад» отменяет последнюю оценку.");
+    await sendNumberedList(token, chatId, "Участники голосования", state.targets || [],
+      (row: any, index: number) => (index + 1) + ". " + submissionCountry(row) + " — " + row.artist + " / " + row.song_title, 3200);
+    return;
+  }
+  await saveSession(db, telegramId, profile.id, {});
+  await sendText(token, chatId, "Старый сценарий не удалось восстановить. Выберите действие:", KEYBOARD);
 }
 
 async function latestSeason(db: any) {
@@ -860,13 +917,16 @@ async function handleHome(db: any, profile: any, token: string, chatId: number, 
   else if (["жюри", "голос жюри", "оценки"].some((x) => menu.includes(normalize(x)))) intent = "jury";
   else if (["телеголосование", "телеголос", "проголосовать"].some((x) => menu.includes(normalize(x)))) intent = "televote";
   else if (["помощь", "help", "что умеешь"].some((x) => menu.includes(normalize(x)))) intent = "help";
+  else if (["продолжить", "continue"].includes(menu)) intent = "continue";
+  else if (["статус", "состояние"].includes(menu)) intent = "status";
   else if (["отмена", "cancel"].includes(menu)) intent = "cancel";
   else intent = await classifyIntent(apiKey, model, text);
   if (intent === "register") return beginRegistration(db, profile, telegramId, token, chatId);
   if (intent === "jury") return beginVoting(db, profile, telegramId, token, chatId, "jury");
   if (intent === "televote") return beginVoting(db, profile, telegramId, token, chatId, "televote");
   if (intent === "cancel") return cancelFlow(db, profile, telegramId, token, chatId);
-  if (intent === "help") return sendUserStatus(db, profile, token, chatId);
+  if (intent === "status" || intent === "help") return sendUserStatus(db, profile, token, chatId);
+  if (intent === "continue") return resumeConversation(db, profile, telegramId, token, chatId);
   await sendText(token, chatId, "Я текстовый помощник SpringVision. Сейчас умею проводить регистрацию участника, принимать бюллетень жюри и телеголосование.\n\nКоманды: «статус» — проверить ваши возможности; «назад» — исправить предыдущий ответ; «отмена» — завершить сценарий. Голос сохраняется только после подтверждения.");
 }
 
@@ -895,6 +955,7 @@ Deno.serve(async (request: Request) => {
             { command: "start", description: "Запустить помощника" },
             { command: "help", description: "Помощь и доступные действия" },
             { command: "status", description: "Проверить статус аккаунта" },
+            { command: "continue", description: "Продолжить незавершённый сценарий" },
             { command: "cancel", description: "Отменить текущий сценарий" },
           ],
         });
@@ -940,8 +1001,8 @@ Deno.serve(async (request: Request) => {
       if (existingLink) {
         const existingProfile = await loadProfile(db, telegramId);
         if (existingProfile) {
-          await saveSession(db, telegramId, existingProfile.id, {});
-          await sendText(token, chatId, "Вы уже привязаны к SpringVision. Выберите действие:", KEYBOARD);
+          await sendText(token, chatId, "Вы уже привязаны к SpringVision. Проверяю сохранённый прогресс…", KEYBOARD);
+          await resumeConversation(db, existingProfile, telegramId, token, chatId);
         } else {
           await startLink(db, token, chatId);
         }
@@ -978,6 +1039,10 @@ Deno.serve(async (request: Request) => {
     }
     if (["статус", "состояние", "/status"].includes(normalize(text))) {
       await sendUserStatus(db, profile, token, chatId);
+      return json({ ok: true });
+    }
+    if (["продолжить", "/continue"].includes(normalize(text))) {
+      await resumeConversation(db, profile, telegramId, token, chatId);
       return json({ ok: true });
     }
     const state = await getSession(db, telegramId, profile.id);
