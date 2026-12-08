@@ -1706,7 +1706,19 @@
       shown = true;
     }
     if (currentSeason?.status==='televoting' && currentSeason.televote_open) {
-      buildBallot('Телеголосование','televote_submit',true,false);
+      if (state.hasTelevoted) {
+        const panel = document.createElement('article');
+        panel.className = 'vote-panel';
+        const heading = document.createElement('h3');
+        heading.textContent = 'Телеголосование';
+        const message = document.createElement('p');
+        message.className = 'vote-notice';
+        message.textContent = 'Ваш телеголос уже принят для этого сезона. Он мог быть отправлен как в Mini App, так и через текстового помощника SpringVision. Повторно проголосовать с этого аккаунта нельзя.';
+        panel.append(heading, message);
+        content.append(panel);
+      } else {
+        buildBallot('Телеголосование','televote_submit',true,false);
+      }
       shown = true;
     }
     const buildResults = (title, rows) => {
