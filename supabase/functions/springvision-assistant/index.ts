@@ -935,7 +935,7 @@ Deno.serve(async (request: Request) => {
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
   const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   const openRouterKey = Deno.env.get("OPENROUTER_API_KEY");
-  const model = Deno.env.get("OPENROUTER_MODEL") || "openrouter/free";
+  const model = "openrouter/free";
   if (request.method === "GET") {
     let webhookConfigured = false;
     let webhookError: string | null = null;
