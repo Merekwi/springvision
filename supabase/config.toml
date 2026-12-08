@@ -2,3 +2,9 @@ project_id = "springvision"
 
 [functions.api]
 verify_jwt = false
+
+[functions.telegram-bot]
+verify_jwt = false
+
+[functions.springvision-assistant]
+verify_jwt = false
