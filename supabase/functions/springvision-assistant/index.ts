@@ -104,18 +104,6 @@ async function classifyIntent(apiKey: string, model: string, text: string) {
   return allowed.includes(String(result.intent)) ? String(result.intent) : "unknown";
 }
 
-async function normalizeAnswer(_apiKey: string, _model: string, _field: string, raw: string) {
-  const source = String(raw || "").trim().slice(0, 4096);
-  const simple = normalize(source);
-  if (/^(отмена|отменить|передумал|передумала|не надо|стоп|cancel)$/.test(simple)) {
-    return { intent: "cancel", value: source };
-  }
-  if (/^(помощь|help|не понимаю|что писать|как это сделать)$/.test(simple)) {
-    return { intent: "help", value: source };
-  }
-  return { intent: "answer", value: source };
-}
-
 async function getYoutubeMetadata(url: string) {
   try {
     const endpoint = "https://www.youtube.com/oembed?url=" + encodeURIComponent(url) + "&format=json";
