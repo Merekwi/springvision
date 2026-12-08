@@ -1036,10 +1036,136 @@ async function handleRegistration(db: any, profile: any, token: string, chatId: 
   await sendText(token, chatId, "Не удалось определить текущий шаг регистрации. Нажмите «Продолжить» или «Отмена».");
 }
 
-async function handleVoting(db: any, profile: any, token: string, chatId: number, telegramId: number, state: any, text: string, apiKey: string, model: string) {
-  if (["назад", "предыдущий шаг", "вернуться"].includes(normalize(text))) {
+async function advanceVotingAfterSelection(
+  db: any,
+  profile: any,
+  token: string,
+  chatId: number,
+  telegramId: number,
+  state: any,
+  selected: any
+) {
+  const votes = Array.isArray(state.data?.votes) ? state.data.votes : [];
+  if (votes.some((vote: any) => String(vote.submissionId) === String(selected.id))) {
+    await sendText(token, chatId, "Эта страна уже получила другую оценку в вашем бюллетене. Выберите другую.");
+    state.step = "target";
+    delete state.data.pendingSelection;
+    await saveSession(db, telegramId, profile.id, state);
+    return;
+  }
+  const point = POINTS[votes.length];
+  if (!point) throw new Error("Все оценки уже распределены. Подтвердите бюллетень.");
+  votes.push({ submissionId: selected.id, points: point });
+  state.data.votes = votes;
+  delete state.data.pendingSelection;
+
+  if (votes.length < 10) {
+    state.step = "target";
+    await saveSession(db, telegramId, profile.id, state);
+    await sendText(token, chatId,
+      "✅ Выбор принят: " + submissionCountry(selected) + " — " + selected.artist + " / " + selected.song_title +
+      " получает " + point + " баллов.\n\nТеперь выберите страну для " + POINTS[votes.length] +
+      " баллов. Можно написать страну, исполнителя или песню, даже с небольшой опечаткой. Если ИИ сопоставит ответ с вариантом из списка, он сначала попросит подтверждение.");
+    return;
+  }
+
+  state.step = "confirm";
+  await saveSession(db, telegramId, profile.id, state);
+  const summary = votes.map((vote: any) => {
+    const row = (state.targets || []).find((item: any) => String(item.id) === String(vote.submissionId));
+    return vote.points + " — " + (row
+      ? submissionCountry(row) + " — " + row.artist + " / " + row.song_title
+      : "Участник");
+  }).join("\n");
+  await sendText(token, chatId,
+    "Ваш бюллетень:\n\n" + summary + "\n\n" +
+    (state.flow === "jury" ? "Подтвердить отправку оценок жюри?" : "Подтвердить отправку телеголоса?") +
+    "\n\nПосле подтверждения голос будет сохранён в системе SpringVision.");
+}
+
+async function handleVotingSelectionCallback(
+  db: any,
+  profile: any,
+  token: string,
+  chatId: number,
+  telegramId: number,
+  accepted: boolean,
+  callbackMessage?: any
+) {
+  const state = await getSession(db, telegramId, profile.id);
+  if (!["jury", "televote"].includes(String(state.flow || "")) || state.step !== "target_confirm") {
+    await sendText(token, chatId, "Этот выбор уже обработан или устарел. Продолжите голосование через «Продолжить».");
+    return;
+  }
+
+  const pending = state.data?.pendingSelection;
+  const selected = (state.targets || []).find((row: any) => String(row.id) === String(pending?.submissionId));
+  const votes = Array.isArray(state.data?.votes) ? state.data.votes : [];
+  if (!pending || !selected || Number(pending.points) !== POINTS[votes.length]) {
+    delete state.data.pendingSelection;
+    state.step = "target";
+    await saveSession(db, telegramId, profile.id, state);
+    await sendText(token, chatId, "Предложение выбора устарело. Напишите страну, исполнителя или название песни ещё раз.");
+    return;
+  }
+
+  if (callbackMessage?.message_id) {
+    try {
+      await telegramCall(token, "editMessageReplyMarkup", {
+        chat_id: chatId,
+        message_id: callbackMessage.message_id,
+        reply_markup: { inline_keyboard: [] },
+      });
+    } catch (error) {
+      console.warn("Could not remove processed vote correction buttons:", error);
+    }
+  }
+
+  if (!accepted) {
+    delete state.data.pendingSelection;
+    state.step = "target";
+    await saveSession(db, telegramId, profile.id, state);
+    await sendText(token, chatId,
+      "Понял, не засчитываю этот вариант. Баллы не начислены. Напишите правильную страну, исполнителя, песню или номер из списка.");
+    await sendNumberedList(token, chatId, "Участники голосования", state.targets || [],
+      (row: any, index: number) => (index + 1) + ". " + submissionCountry(row) + " — " + row.artist + " / " + row.song_title, 3200);
+    return;
+  }
+
+  await advanceVotingAfterSelection(db, profile, token, chatId, telegramId, state, selected);
+}
+
+async function handleVoting(
+  db: any,
+  profile: any,
+  token: string,
+  chatId: number,
+  telegramId: number,
+  state: any,
+  text: string,
+  apiKey: string,
+  model: string
+) {
+  const command = normalize(text);
+
+  if (state.step === "target_confirm") {
+    if (["верно", "да", "подтвердить", "подтверждаю", "yes", "correct"].includes(command)) {
+      return handleVotingSelectionCallback(db, profile, token, chatId, telegramId, true);
+    }
+    if (["не верно", "неверно", "нет", "не так", "wrong", "no"].includes(command)) {
+      return handleVotingSelectionCallback(db, profile, token, chatId, telegramId, false);
+    }
+    if (["отмена", "cancel"].includes(command)) return cancelFlow(db, profile, telegramId, token, chatId);
+    await sendText(token, chatId, "Подтвердите предложенный вариант кнопкой «Верно» или отклоните кнопкой «Не верно».");
+    return;
+  }
+
+  if (["назад", "предыдущий шаг", "вернуться"].includes(command)) {
     const votes = Array.isArray(state.data.votes) ? state.data.votes : [];
-    if (!votes.length) { await sendText(token, chatId, "Это первый голос в бюллетене. Назад возвращаться некуда."); return; }
+    if (!votes.length) {
+      await sendText(token, chatId, "Это первый голос в бюллетене. Назад возвращаться некуда.");
+      return;
+    }
     const removed = votes.pop();
     state.data.votes = votes;
     state.step = "target";
@@ -1047,51 +1173,72 @@ async function handleVoting(db: any, profile: any, token: string, chatId: number
     await sendText(token, chatId, "Последняя оценка отменена (" + removed.points + " баллов). Теперь выберите страну для " + POINTS[votes.length] + " баллов по списку выше.");
     return;
   }
+
   if (state.step === "confirm") {
-    const answer = normalize(text);
+    const answer = command;
     if (["отмена", "нет", "не отправлять", "cancel"].includes(answer)) return cancelFlow(db, profile, telegramId, token, chatId);
     if (!["да", "подтвердить", "отправить", "подтверждаю", "yes"].includes(answer)) {
-      await sendText(token, chatId, "Ответьте «Подтвердить», чтобы сохранить бюллетень, или «Отмена», чтобы отказаться."); return;
+      await sendText(token, chatId, "Ответьте «Подтвердить», чтобы сохранить бюллетень, или «Отмена», чтобы отказаться.");
+      return;
     }
     await sendText(token, chatId, "Повторно проверяю открытое голосование и право голоса…");
     const kind = state.flow === "jury" ? "jury" : "televote";
     await saveVotingBallot(db, profile, kind, state);
     await saveSession(db, telegramId, profile.id, {});
-    await sendText(token, chatId, kind === "jury" ? "✅ Оценки жюри приняты и сохранены. Спасибо за участие!" : "✅ Ваш телеголос принят. Спасибо за участие!");
+    await sendText(token, chatId, kind === "jury"
+      ? "✅ Оценки жюри приняты и сохранены. Спасибо за участие!"
+      : "✅ Ваш телеголос принят. Он также будет недоступен для повторной отправки в Mini App. Спасибо за участие!");
     return;
   }
+
   if (state.step !== "target") {
-    await sendText(token, chatId, "Сценарий голосования повреждён. Нажмите «Отмена» и начните заново."); return;
+    await sendText(token, chatId, "Сценарий голосования повреждён. Нажмите «Продолжить» или «Отмена».");
+    return;
   }
-  const command = normalize(text);
+
   if (["помощь", "help", "не понимаю", "что писать", "как это сделать"].includes(command)) {
     const point = POINTS[(state.data.votes || []).length];
     await sendText(token, chatId, "Сейчас выбирается страна для " + point + " баллов. Напишите номер, страну, имя исполнителя или название песни из списка в начале голосования.");
     return;
   }
+
   const targets = state.targets || [];
-  const selected = await chooseSubmissionFromMessage(text, targets, apiKey, model);
-  if (!selected) { await sendText(token, chatId, "Не смог однозначно определить страну. Отправьте её номер из списка или точное название."); return; }
-  const votes = Array.isArray(state.data.votes) ? state.data.votes : [];
-  if (votes.some((vote: any) => vote.submissionId === selected.id)) {
-    await sendText(token, chatId, "Эта страна уже получила другую оценку в вашем бюллетене. Выберите другую."); return;
-  }
-  const point = POINTS[votes.length];
-  votes.push({ submissionId: selected.id, points: point }); state.data.votes = votes;
-  if (votes.length < 10) {
-    await saveSession(db, telegramId, profile.id, state);
-    await sendText(token, chatId, submissionCountry(selected) + " получила " + point + " баллов.\n\nТеперь выберите страну для " + POINTS[votes.length] + " баллов. Можно отправить номер, страну, исполнителя или песню из списка выше. Напишите «Назад», чтобы отменить последнюю оценку.");
+  const exact = resolveSubmission(text, targets);
+  const selected = exact || await chooseSubmissionFromMessage(text, targets, apiKey, model);
+  if (!selected) {
+    await sendText(token, chatId, "Не смог уверенно сопоставить сообщение с участником. Попробуйте номер из списка или напишите название страны, исполнителя либо песни чуть точнее.");
     return;
   }
-  state.step = "confirm";
-  await saveSession(db, telegramId, profile.id, state);
-  const summary = votes.map((vote: any) => {
-    const row = targets.find((item: any) => String(item.id) === String(vote.submissionId));
-    return vote.points + " — " + (row ? submissionCountry(row) : "Страна");
-  }).join("\n");
-  await sendText(token, chatId, "Ваш бюллетень:\n\n" + summary + "\n\n" +
-    (state.flow === "jury" ? "Подтвердить отправку оценок жюри?" : "Подтвердить отправку телеголоса?") +
-    "\n\nПосле подтверждения голос будет сохранён в системе SpringVision.");
+
+  const votes = Array.isArray(state.data?.votes) ? state.data.votes : [];
+  if (votes.some((vote: any) => String(vote.submissionId) === String(selected.id))) {
+    await sendText(token, chatId, "Эта страна уже получила другую оценку в вашем бюллетене. Выберите другую.");
+    return;
+  }
+
+  if (!exact) {
+    const point = POINTS[votes.length];
+    state.data.pendingSelection = {
+      submissionId: String(selected.id),
+      points: point,
+      originalText: String(text || "").slice(0, 300),
+    };
+    state.step = "target_confirm";
+    await saveSession(db, telegramId, profile.id, state);
+    const display = submissionCountry(selected) + " — " + selected.artist + " / " + selected.song_title;
+    await sendText(token, chatId,
+      "Я сопоставил ваш ответ «" + String(text || "").slice(0, 160) + "» с точным вариантом из списка:\n\n" +
+      display + "\n\nПоставить этому участнику " + point + " баллов?",
+      {
+        inline_keyboard: [[
+          { text: "Верно", callback_data: "vote_pick_yes" },
+          { text: "Не верно", callback_data: "vote_pick_no" },
+        ]],
+      });
+    return;
+  }
+
+  await advanceVotingAfterSelection(db, profile, token, chatId, telegramId, state, selected);
 }
 
 async function cancelFlow(db: any, profile: any, telegramId: number, token: string, chatId: number) {
@@ -1274,9 +1421,15 @@ Deno.serve(async (request: Request) => {
   };
 
   try {
-    if (callback?.data === "check_link") await telegramCall(token, "answerCallbackQuery", { callback_query_id: callback.id });
+    if (callback?.id) {
+      await telegramCall(token, "answerCallbackQuery", {
+        callback_query_id: callback.id,
+        text: callback.data === "vote_pick_yes" ? "Подтверждаю выбор…" :
+          callback.data === "vote_pick_no" ? "Отклоняю выбор…" : undefined,
+      });
+    }
     const text = String(message?.text || (callback?.data === "check_link" ? "Проверить привязку" : "")).trim();
-    if (!message && callback?.data !== "check_link") return await finish({ ok: true, ignored: true });
+    if (!message && !callback) return await finish({ ok: true, ignored: true });
     const incomingCommand = String(text.split(/\s+/)[0] || "").split("@")[0].toLowerCase();
     if (incomingCommand === "/start" || text === "Начать") {
       const existingLink = await findLink(db, telegramId);
@@ -1332,6 +1485,15 @@ Deno.serve(async (request: Request) => {
       }
       return await finish({ ok: true });
     }
+    if (callback?.data === "vote_pick_yes" || callback?.data === "vote_pick_no") {
+      await handleVotingSelectionCallback(
+        db, profile, token, chatId, telegramId,
+        callback.data === "vote_pick_yes",
+        callback.message || null
+      );
+      return await finish({ ok: true });
+    }
+
     if (["помощь", "help", "/help"].includes(normalize(text))) {
       await sendText(token, chatId,
         "Помощь SpringVision\n\n" +
