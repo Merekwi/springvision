@@ -1541,8 +1541,13 @@ ${link}
         const seasonResult = await db.from("seasons").select("*").not("status", "eq", "archived").order("season_number", { ascending: false }).limit(1).maybeSingle();
         if (seasonResult.error) throw new Error(seasonResult.error.message);
         const season = seasonResult.data;
-        if (!season) return json({ profile, isAdmin, season: null, submissions: [], countries: [], reservedCountryCodes: [], ownSubmissionId: null, juryResults: null, televoteResults: null, overallResults: null, countryReservation: null });
-        const juryRole = await db.from("season_jury").select("user_id,submission_id").eq("season_id", season.id).eq("user_id", profile.id).is("revoked_at", null).maybeSingle();
+        if (!season) return json({ profile, isAdmin, season: null, submissions: [], countries: [], reservedCountryCodes: [], ownSubmissionId: null, juryResults: null, televoteResults: null, overallResults: null, countryReservation: null, juryEligible: false, hasTelevoted: false });
+        const [juryRole, ownTelevoteBallot] = await Promise.all([
+          db.from("season_jury").select("user_id,submission_id").eq("season_id", season.id).eq("user_id", profile.id).is("revoked_at", null).maybeSingle(),
+          db.from("televote_ballots").select("id").eq("season_id", season.id).eq("voter_id", profile.id).maybeSingle(),
+        ]);
+        if (juryRole.error || ownTelevoteBallot.error) throw new Error("Не удалось проверить ваши права и предыдущие голоса.");
+        const hasTelevoted = Boolean(ownTelevoteBallot.data);
         // An open televote must always expose the approved ballot options to voters.
         const canSeeParticipants = isAdmin || season.participant_list_published || Boolean(juryRole.data) || (season.status === "televoting" && season.televote_open);
         let submissions: Record<string, unknown>[] = [];
@@ -1643,7 +1648,7 @@ ${link}
           // Reacquire recap URLs only when clicked; photo previews receive short-lived signed links.
           return { ...safeRow, recap_url: null, performer_photo_url };
         }));
-        return json({ profile, isAdmin, season: publicSeason, submissions: submissionsWithUrls, countries: countriesResult.data || [], reservedCountryCodes, countryReservation, ownSubmissionId, juryResults, televoteResults, overallResults, juryEligible: Boolean(juryRole.data) });
+        return json({ profile, isAdmin, season: publicSeason, submissions: submissionsWithUrls, countries: countriesResult.data || [], reservedCountryCodes, countryReservation, ownSubmissionId, juryResults, televoteResults, overallResults, juryEligible: Boolean(juryRole.data), hasTelevoted });
       }
 
       case "submit_application": {
@@ -2721,22 +2726,26 @@ ${link}
       case "televote_submit": {
         const seasonId = String(body.seasonId || "");
         const votes = body.votes as Array<{ submissionId: string; points: number }>;
-        if (!Array.isArray(votes) || votes.length !== 10) throw new Error("Нужно распределить ровно 10 оценок.");
+        if (!seasonId || !Array.isArray(votes) || votes.length !== 10) throw new Error("Нужно распределить ровно 10 оценок.");
+        if (votes.some(v => !v || typeof v.submissionId !== "string" || !Number.isInteger(v.points))) throw new Error("В бюллетене есть некорректная запись.");
         if ([...votes].map(v=>v.points).sort((a,b)=>b-a).join(",") !== POINTS.join(",")) throw new Error("Используйте баллы 12, 10 и от 8 до 1 без повторов.");
         if (new Set(votes.map(v=>v.submissionId)).size !== 10) throw new Error("Нельзя голосовать за одну страну дважды.");
         const season = await seasonById(seasonId);
         if (!season.televote_open || season.status !== "televoting") throw new Error("Телеголосование закрыто.");
-        const targets = await db.from("submissions").select("id").eq("season_id",seasonId).eq("status","approved").in("id",votes.map(v=>v.submissionId));
-        if (targets.error || targets.data?.length !== 10) throw new Error("В списке есть недоступный участник.");
-        const ballot = await db.from("televote_ballots").insert({season_id:seasonId,voter_id:profile.id}).select("id").single();
-        if (ballot.error) throw new Error(ballot.error.code === "23505" ? "Вы уже голосовали в этом телеголосовании." : ballot.error.message);
-        const points = await db.from("televote_points").insert(votes.map(v=>({ballot_id:ballot.data.id,target_submission_id:v.submissionId,points:v.points})));
-        if (points.error) {
-          await db.from("televote_ballots").delete().eq("id",ballot.data.id);
-          throw new Error("Не удалось сохранить телеголосование: " + points.error.message);
+
+        const saved = await db.rpc("submit_springvision_televote_ballot", {
+          p_season_id: seasonId,
+          p_voter_id: profile.id,
+          p_votes: votes.map(v => ({ submissionId: v.submissionId, points: v.points })),
+        });
+        if (saved.error) {
+          const message = String(saved.error.message || "");
+          if (/televoting is closed/i.test(message)) throw new Error("Телеголосование закрыто.");
+          if (/already been submitted/i.test(message) || saved.error.code === "23505") throw new Error("Вы уже голосовали в этом сезоне, в том числе через текстового помощника. Повторный голос невозможен.");
+          if (/approved submission|different targets|score set/i.test(message)) throw new Error("В бюллетене есть недоступный участник или некорректные баллы.");
+          throw new Error("Не удалось сохранить телеголосование. " + message);
         }
-        await writeAudit("televote_submitted","season",seasonId);
-        return json({ ok: true });
+        return json({ ok: true, alreadySubmitted: false });
       }
 
       case "admin_upload_season_image": {
