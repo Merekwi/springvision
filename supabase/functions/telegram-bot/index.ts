@@ -219,14 +219,66 @@ Deno.serve(async (request: Request) => {
 
   try {
     const chatId = Number(message.chat.id);
-    const command = String(message.text || "").trim().split(/\s+/)[0].split("@")[0].toLowerCase();
+    const rawText = String(message.text || "").trim();
+    const parts = rawText.split(/\s+/);
+    const command = String(parts[0] || "").split("@")[0].toLowerCase();
+    const startPayload = command === "/start" ? String(parts[1] || "") : "";
     if (command === "/start") {
-      const ownerId = Number(Deno.env.get("SPRINGVISION_OWNER_TELEGRAM_ID") || 0);
-      if (ownerId && chatId === ownerId) {
-        await sendDirect(token, chatId,
-          "✅ SpringVision подключён. Отчёты по жюри приходят автоматически каждые 5 часов во время голосования.\\n\\nКоманды администратора:\\n/shame_report — повторить отчёт по жюри.\\n/ubm_post — получить публикацию с кнопкой голосования UBM.");
+      if (startPayload.startsWith("svassist_")) {
+        const linkToken = startPayload.slice("svassist_".length);
+        if (!/^[a-f0-9]{54}$/.test(linkToken)) {
+          await sendDirect(token, chatId, "Ссылка привязки повреждена. Вернитесь в текстовый бот SpringVision и создайте новую.");
+        } else {
+          const tokenHash = await sha256Hex(linkToken);
+          const challenge = await db.from("springvision_assistant_link_challenges")
+            .select("token_hash,assistant_telegram_id")
+            .eq("token_hash", tokenHash)
+            .eq("assistant_telegram_id", chatId)
+            .is("linked_at", null)
+            .gt("expires_at", new Date().toISOString())
+            .maybeSingle();
+          if (challenge.error || !challenge.data) {
+            await sendDirect(token, chatId, "Код привязки не найден, уже использован или истёк. Вернитесь в текстовый бот и запросите новую ссылку.");
+          } else {
+            const ownerId = Number(Deno.env.get("SPRINGVISION_OWNER_TELEGRAM_ID") || 0);
+            const profilePayload: Record<string, unknown> = {
+              telegram_id: chatId,
+              telegram_username: typeof message.from?.username === "string" ? message.from.username : null,
+              display_name: [message.from?.first_name, message.from?.last_name]
+                .filter((value) => typeof value === "string" && value.trim()).join(" ").slice(0, 160) || "Участник",
+            };
+            if (ownerId && chatId === ownerId) profilePayload.role = "super_admin";
+            const profile = await db.from("profiles")
+              .upsert(profilePayload, { onConflict: "telegram_id" })
+              .select("id")
+              .single();
+            if (profile.error || !profile.data) {
+              await sendDirect(token, chatId, "Не удалось связать профиль SpringVision. Попробуйте ещё раз позже.");
+            } else {
+              const linked = await db.from("springvision_assistant_link_challenges")
+                .update({ linked_telegram_id: chatId, linked_at: new Date().toISOString() })
+                .eq("token_hash", tokenHash)
+                .eq("assistant_telegram_id", chatId)
+                .is("linked_at", null)
+                .gt("expires_at", new Date().toISOString())
+                .select("token_hash")
+                .maybeSingle();
+              if (linked.error || !linked.data) {
+                await sendDirect(token, chatId, "Код уже использован или истёк. Вернитесь в текстовый бот и запросите новую ссылку.");
+              } else {
+                await sendDirect(token, chatId, "✅ Аккаунт SpringVision привязан к текстовому помощнику. Вернитесь в новый бот и нажмите «Проверить привязку».");
+              }
+            }
+          }
+        }
       } else {
-        await sendReply(token, chatId, Number(message.message_id));
+        const ownerId = Number(Deno.env.get("SPRINGVISION_OWNER_TELEGRAM_ID") || 0);
+        if (ownerId && chatId === ownerId) {
+          await sendDirect(token, chatId,
+            "✅ SpringVision подключён. Отчёты по жюри приходят автоматически каждые 5 часов во время голосования.\\n\\nКоманды администратора:\\n/shame_report — повторить отчёт по жюри.\\n/ubm_post — получить публикацию с кнопкой голосования UBM.");
+        } else {
+          await sendReply(token, chatId, Number(message.message_id));
+        }
       }
     } else if (command === "/ubm_post" || command === "/отбор") {
       const ownerId = Number(Deno.env.get("SPRINGVISION_OWNER_TELEGRAM_ID") || 0);
