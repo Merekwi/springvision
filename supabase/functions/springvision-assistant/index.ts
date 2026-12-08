@@ -674,9 +674,32 @@ Deno.serve(async (request: Request) => {
   const openRouterKey = Deno.env.get("OPENROUTER_API_KEY");
   const model = Deno.env.get("OPENROUTER_MODEL") || "openrouter/auto";
   if (request.method === "GET") {
+    let webhookConfigured = false;
+    let webhookError: string | null = null;
+    if (token && supabaseUrl && serviceRoleKey && openRouterKey) {
+      try {
+        const baseUrl = supabaseUrl.endsWith("/") ? supabaseUrl.slice(0, -1) : supabaseUrl;
+        const webhookUrl = baseUrl + "/functions/v1/springvision-assistant";
+        const expectedSecret = await sha256Hex("SpringVision Assistant webhook v1:" + token);
+        const info = await telegramCall(token, "getWebhookInfo");
+        if (String(info.url || "") !== webhookUrl) {
+          await telegramCall(token, "setWebhook", {
+            url: webhookUrl,
+            secret_token: expectedSecret,
+            allowed_updates: ["message", "callback_query"],
+            drop_pending_updates: false,
+          });
+        }
+        webhookConfigured = true;
+      } catch (error) {
+        webhookError = error instanceof Error ? error.message : "Не удалось настроить Telegram webhook.";
+        console.error("Assistant webhook setup failed:", webhookError);
+      }
+    }
     return json({
       ok: true, service: "SpringVision Text Assistant", status: "active",
       configured: Boolean(token && supabaseUrl && serviceRoleKey && openRouterKey),
+      webhookConfigured, webhookError,
       missing: [!token ? "SPRINGVISION_ASSISTANT_BOT_TOKEN" : null, !openRouterKey ? "OPENROUTER_API_KEY" : null].filter(Boolean),
     });
   }
