@@ -1586,6 +1586,9 @@ ${link}
           recording_url: null as string | null,
           twitch_url: season.twitch_published ? season.twitch_url : null,
         };
+        const adjustmentResult = await db.from("submissions").select("id,televote_adjustment").eq("season_id", season.id);
+        if (adjustmentResult.error) throw new Error("Не удалось загрузить корректировки телеголосования: " + adjustmentResult.error.message);
+        const televoteAdjustments = new Map((adjustmentResult.data || []).map((row: any) => [String(row.id), Number(row.televote_adjustment || 0)]));
         const totals = async (table: "jury_votes" | "televote_points") => {
           if (table === "jury_votes") {
             const { data, error } = await db.from("jury_votes").select("target_submission_id,points").eq("season_id", season.id);
@@ -1602,7 +1605,7 @@ ${link}
         const aggregate = (rows: Array<{target_submission_id:string;points:number}>, applyTelevoteAdjustment = false) => {
           const map = new Map<string, number>();
           rows.forEach(row => map.set(row.target_submission_id, (map.get(row.target_submission_id) || 0) + row.points));
-          return submissions.map(s => ({ submission_id: String(s.id), points: (map.get(String(s.id)) || 0) + (applyTelevoteAdjustment ? Number((s as any).televote_adjustment || 0) : 0) })).sort((a,b) => b.points - a.points);
+          return submissions.map(s => ({ submission_id: String(s.id), points: (map.get(String(s.id)) || 0) + (applyTelevoteAdjustment ? (televoteAdjustments.get(String(s.id)) || 0) : 0) })).sort((a,b) => b.points - a.points);
         };
         let juryResults = null, televoteResults = null, overallResults = null;
         if (season.jury_results_published) juryResults = aggregate(await totals("jury_votes"));
@@ -2520,7 +2523,7 @@ ${link}
           try {
           const [ballotsResult, submissionsResult, adminsResult] = await Promise.all([
             db.from("televote_ballots").select("id").eq("season_id", seasonId),
-            db.from("submissions").select("id,country_code,artist,song_title,countries(name)").eq("season_id", seasonId).eq("status", "approved"),
+            db.from("submissions").select("id,country_code,artist,song_title,televote_adjustment,countries(name)").eq("season_id", seasonId).eq("status", "approved"),
             db.from("profiles").select("telegram_id,display_name").in("role", ["admin", "super_admin"]).not("telegram_id", "is", null),
           ]);
           if (ballotsResult.error) throw new Error("Телеголосование закрыто, но не удалось получить число бюллетеней: " + ballotsResult.error.message);
