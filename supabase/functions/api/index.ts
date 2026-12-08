@@ -312,7 +312,7 @@ async function saveSpringVisionArchiveSnapshot(db: any, seasonId: string) {
       .select("id,season_number,title,status,overall_results_published,jury_voting_open,televote_open")
       .eq("id", seasonId).maybeSingle(),
     db.from("submissions")
-      .select("id,country_code,artist,song_title,status,countries(name)")
+      .select("id,country_code,artist,song_title,status,televote_adjustment,countries(name)")
       .eq("season_id", seasonId)
       .order("country_code", { ascending: true }),
     db.from("jury_votes")
@@ -346,6 +346,14 @@ async function saveSpringVisionArchiveSnapshot(db: any, seasonId: string) {
     for (const vote of pointsResult.data || []) {
       const id = String(vote.target_submission_id);
       totals.set(id, (totals.get(id) || 0) + Number(vote.points || 0));
+    }
+  }
+
+  for (const submission of participants) {
+    const adjustment = Number(submission.televote_adjustment || 0);
+    if (adjustment) {
+      const id = String(submission.id);
+      totals.set(id, (totals.get(id) || 0) + adjustment);
     }
   }
 
@@ -1591,17 +1599,17 @@ ${link}
           if (error) throw new Error(error.message);
           return data || [];
         };
-        const aggregate = (rows: Array<{target_submission_id:string;points:number}>) => {
+        const aggregate = (rows: Array<{target_submission_id:string;points:number}>, applyTelevoteAdjustment = false) => {
           const map = new Map<string, number>();
           rows.forEach(row => map.set(row.target_submission_id, (map.get(row.target_submission_id) || 0) + row.points));
-          return submissions.map(s => ({ submission_id: String(s.id), points: map.get(String(s.id)) || 0 })).sort((a,b) => b.points - a.points);
+          return submissions.map(s => ({ submission_id: String(s.id), points: (map.get(String(s.id)) || 0) + (applyTelevoteAdjustment ? Number((s as any).televote_adjustment || 0) : 0) })).sort((a,b) => b.points - a.points);
         };
         let juryResults = null, televoteResults = null, overallResults = null;
         if (season.jury_results_published) juryResults = aggregate(await totals("jury_votes"));
-        if (season.televote_results_published) televoteResults = aggregate(await totals("televote_points"));
+        if (season.televote_results_published) televoteResults = aggregate(await totals("televote_points"), true);
         if (season.overall_results_published) {
           const jury = aggregate(await totals("jury_votes"));
-          const televote = aggregate(await totals("televote_points"));
+          const televote = aggregate(await totals("televote_points"), true);
           const sum = new Map<string, number>();
           [...jury, ...televote].forEach((row: { submission_id: string; points: number }) => sum.set(String(row.submission_id), (sum.get(String(row.submission_id)) || 0) + row.points));
           overallResults = [...sum.entries()].map(([submission_id, points]) => ({ submission_id, points })).sort((a,b) => b.points - a.points);
@@ -2038,7 +2046,7 @@ ${link}
 
         const [seasonResult, submissionsResult, juryResult, juryVotesResult, ballotsResult] = await Promise.all([
           db.from("seasons").select("id,season_number,title,status,jury_voting_open,televote_open").eq("id", seasonId).maybeSingle(),
-          db.from("submissions").select("id,user_id,country_code,artist,song_title,status,countries(name)")
+          db.from("submissions").select("id,user_id,country_code,artist,song_title,status,televote_adjustment,countries(name)")
             .eq("season_id", seasonId).order("country_code"),
           db.from("season_jury").select("user_id,submission_id").eq("season_id", seasonId),
           db.from("jury_votes").select("juror_id,target_submission_id,points,is_random_fallback,created_at").eq("season_id", seasonId),
@@ -2118,7 +2126,7 @@ ${link}
         };
         const standings = participants.map((row: any) => {
           const juryPoints = juryTotals.get(String(row.id)) || 0;
-          const televotePoints = televoteTotals.get(String(row.id)) || 0;
+          const televotePoints = (televoteTotals.get(String(row.id)) || 0) + Number(row.televote_adjustment || 0);
           return {
             submission_id: String(row.id), country_code: row.country_code, country_name: countryName(row),
             artist: row.artist, song_title: row.song_title,
@@ -2533,7 +2541,7 @@ ${link}
           }
           const ranking = (submissionsResult.data || []).map((submission: any) => ({
             ...submission,
-            total: totals.get(String(submission.id)) || 0,
+            total: (totals.get(String(submission.id)) || 0) + Number(submission.televote_adjustment || 0),
           })).sort((a: any, b: any) => b.total - a.total || String(a.country_code).localeCompare(String(b.country_code)));
 
           const lines = [
