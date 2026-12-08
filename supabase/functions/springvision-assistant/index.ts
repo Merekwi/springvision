@@ -65,6 +65,7 @@ function parseAiJson(content: unknown): Record<string, any> | null {
 async function askOpenRouter(apiKey: string, model: string, system: string, user: string) {
   const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
     method: "POST",
+    signal: AbortSignal.timeout(15000),
     headers: {
       "Authorization": "Bearer " + apiKey,
       "Content-Type": "application/json",
@@ -103,30 +104,79 @@ async function classifyIntent(apiKey: string, model: string, text: string) {
   return allowed.includes(String(result.intent)) ? String(result.intent) : "unknown";
 }
 
-async function normalizeAnswer(apiKey: string, model: string, field: string, raw: string) {
-  const source = String(raw || "").trim().slice(0, 2000);
+async function normalizeAnswer(_apiKey: string, _model: string, _field: string, raw: string) {
+  const source = String(raw || "").trim().slice(0, 4096);
   const simple = normalize(source);
-  if (/^(отмена|отменить|передумал|передумала|не надо|стоп|cancel)$/.test(simple)) return { intent: "cancel", value: source };
-  if (/^(помощь|help|не понимаю|что писать|как это сделать)$/.test(simple)) return { intent: "help", value: source };
-  if (!source) return { intent: "answer", value: "" };
-  try {
-    const result = await askOpenRouter(apiKey, model,
-      "Ты помощник заполнения формы SpringVision. Верни JSON {\"value\":\"...\",\"intent\":\"answer|cancel|help\"}. intent=cancel только когда пользователь явно отказывается. intent=help только когда задаёт вопрос о текущем поле. Для intent=answer value должно быть точной дословной подстрокой исходного сообщения. Не исправляй имена, названия песен, ссылки, написание и регистр. Не выдумывай и не добавляй слова.",
-      JSON.stringify({ field, raw: source }));
-    const intent = ["answer", "cancel", "help"].includes(String(result.intent)) ? String(result.intent) : "answer";
-    if (intent !== "answer") return { intent, value: source };
-    const candidate = typeof result.value === "string" ? result.value.trim() : "";
-    const exact = candidate && (source.toLowerCase().includes(candidate.toLowerCase()) || normalize(source).includes(normalize(candidate)));
-    return { intent: "answer", value: exact ? candidate : source };
-  } catch (error) {
-    console.warn("OpenRouter field parsing fallback:", field, error);
-    return { intent: "answer", value: source };
+  if (/^(отмена|отменить|передумал|передумала|не надо|стоп|cancel)$/.test(simple)) {
+    return { intent: "cancel", value: source };
   }
+  if (/^(помощь|help|не понимаю|что писать|как это сделать)$/.test(simple)) {
+    return { intent: "help", value: source };
+  }
+  return { intent: "answer", value: source };
+}
+
+async function getYoutubeMetadata(url: string) {
+  try {
+    const endpoint = "https://www.youtube.com/oembed?url=" + encodeURIComponent(url) + "&format=json";
+    const response = await fetch(endpoint, {
+      method: "GET",
+      headers: { "Accept": "application/json" },
+      signal: AbortSignal.timeout(7000),
+    });
+    if (!response.ok) return null;
+    const data = await response.json().catch(() => null);
+    if (!data || typeof data.title !== "string" || typeof data.author_name !== "string") return null;
+    return {
+      title: data.title.slice(0, 300),
+      author: data.author_name.slice(0, 160),
+      authorUrl: typeof data.author_url === "string" ? data.author_url.slice(0, 500) : null,
+      provider: typeof data.provider_name === "string" ? data.provider_name.slice(0, 80) : "YouTube",
+    };
+  } catch (error) {
+    console.warn("YouTube metadata lookup unavailable:", error);
+    return null;
+  }
+}
+
+async function verifyArtistAndSong(apiKey: string, model: string, artist: string, songTitle: string, video: any) {
+  const fallback = {
+    verdict: "unverified",
+    reason: video
+      ? "ИИ не смог надёжно сопоставить данные. Сверьте исполнителя и название с самим видео."
+      : "YouTube не предоставил данные ролика, поэтому автоматическая проверка не завершена.",
+  };
+  try {
+    const result = await askOpenRouter(
+      apiKey,
+      model,
+      'Ты проверяешь музыкальную заявку SpringVision. Не редактируй, не исправляй, не переводи, не транслитерируй и не переписывай строки artist и songTitle. Они должны остаться в исходном виде. Сопоставь исполнителя и название песни с метаданными ролика YouTube, а при необходимости используй собственные знания о музыке. Верни только JSON: {"verdict":"match|possible_mismatch|unverified","reason":"краткое объяснение на русском"}. match ставь только если нет существенного противоречия и соответствие достаточно надёжное. possible_mismatch ставь при конкретном несовпадении исполнителя или песни с роликом. Не считай канал лейбла, конкурса, телеканала или перезаливщика исполнителем автоматически. Если данных мало или не уверен, выбери unverified. Никогда не предлагай исправленный вариант и не меняй исходные значения.',
+      JSON.stringify({
+        artist,
+        songTitle,
+        youtubeVideo: video ? { title: video.title, channel: video.author, provider: video.provider } : null,
+      }),
+    );
+    const allowed = ["match", "possible_mismatch", "unverified"];
+    const verdict = allowed.includes(String(result.verdict)) ? String(result.verdict) : "unverified";
+    const reason = typeof result.reason === "string" ? result.reason.trim().slice(0, 280) : "";
+    return { verdict, reason: reason || fallback.reason };
+  } catch (error) {
+    console.warn("Artist/song verification unavailable:", error);
+    return fallback;
+  }
+}
+
+function verificationLabel(verification: any) {
+  if (verification?.verdict === "match") return "совпадение подтверждено";
+  if (verification?.verdict === "possible_mismatch") return "возможно, есть расхождение";
+  return "не удалось подтвердить автоматически";
 }
 
 async function telegramCall(token: string, method: string, body: Record<string, unknown> = {}) {
   const response = await fetch("https://api.telegram.org/bot" + token + "/" + method, {
     method: "POST",
+    signal: AbortSignal.timeout(12000),
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   });
@@ -147,7 +197,8 @@ async function sendText(token: string, chatId: number, text: string, replyMarkup
 async function loadProfile(db: any, telegramId: number) {
   const result = await db.from("profiles").select("id,telegram_id,telegram_username,display_name,role")
     .eq("telegram_id", telegramId).maybeSingle();
-  if (result.error || !result.data) return null;
+  if (result.error) throw new Error("Не удалось загрузить профиль SpringVision.");
+  if (!result.data) return null;
   return result.data;
 }
 
@@ -191,9 +242,9 @@ async function saveSession(db: any, telegramId: number, profileId: string, state
 
 async function getSession(db: any, telegramId: number, profileId: string) {
   const result = await db.from("springvision_assistant_sessions")
-    .select("state,expires_at").eq("telegram_id", telegramId).maybeSingle();
+    .select("state,expires_at,profile_id").eq("telegram_id", telegramId).maybeSingle();
   if (result.error) throw new Error("Не удалось загрузить диалог.");
-  if (!result.data || Date.parse(result.data.expires_at) <= Date.now()) {
+  if (!result.data || String(result.data.profile_id) !== String(profileId) || Date.parse(result.data.expires_at) <= Date.now()) {
     await saveSession(db, telegramId, profileId, {});
     return {} as Record<string, any>;
   }
@@ -215,9 +266,20 @@ async function resumeConversation(db: any, profile: any, telegramId: number, tok
       performanceUrl: "Продолжим регистрацию. Пришлите ссылку на выступление или клип.",
       recap: "Продолжим регистрацию. Отправьте 30-секундный рекап как видео MP4, WebM или MOV (до 20 МБ).",
       photo: "Продолжим регистрацию. Отправьте фотографию исполнителя (JPG, PNG или WebP, до 10 МБ).",
+      verify: "Проверка исполнителя и песни завершена или требует ручной проверки. Вы можете подтвердить исходные данные или вернуться к редактированию.",
       confirm: "Вы остановились на подтверждении заявки. Проверьте данные ниже и подтвердите отправку или отмените её.",
     };
     let message = prompts[String(state.step || "")] || "Регистрация сохранена. Продолжим с последнего шага.";
+    if (state.step === "verify") {
+      const verification = state.data?.identityVerification;
+      const video = state.data?.youtubeMetadata;
+      message += "\n\nИсполнитель: " + String(state.data?.artist || "") +
+        "\nПесня: " + String(state.data?.songTitle || "") +
+        "\nПроверка ИИ: " + verificationLabel(verification) +
+        (verification?.reason ? "\nКомментарий: " + verification.reason : "") +
+        (video ? "\nВидео YouTube: " + video.title + " · канал: " + video.author : "\nМетаданные YouTube недоступны") +
+        "\n\nОтветьте «Подтвердить» или выберите «Изменить исполнителя», «Изменить песню», «Изменить ссылку».";
+    }
     if (state.step === "confirm") {
       const country = (state.countryOptions || []).find((c: any) => c.code === data.countryCode);
       message += "\n\nСезон: " + data.seasonTitle + "\nСтрана: " + (country?.name || data.countryCode) +
@@ -560,67 +622,89 @@ function attachmentFromMessage(message: any, role: "recap" | "photo") {
 
 async function submitRegistration(db: any, profile: any, token: string, state: any) {
   const data = state.data || {};
-  const nowIso = new Date().toISOString();
-  const expired = await db.from("season_country_reservations").update({ status: "expired", updated_at: nowIso })
-    .eq("status", "reserved").not("expires_at", "is", null).lte("expires_at", nowIso);
-  if (expired.error) throw new Error("Не удалось обновить срок резервации страны.");
-  const seasonResult = await db.from("seasons").select("id,title,status,registration_opens_at,registration_closes_at")
-    .eq("id", data.seasonId).maybeSingle();
-  if (seasonResult.error || !seasonResult.data) throw new Error("Сезон больше не найден. Начните регистрацию заново.");
-  const season = seasonResult.data;
-  if (season.status !== "registration" || !isOpenWindow(season.registration_opens_at, season.registration_closes_at)) {
-    throw new Error("Регистрация закрылась до подтверждения заявки.");
+
+  const existing = await db.from("submissions")
+    .select("id,status,country_code,artist,song_title,performance_url")
+    .eq("season_id", data.seasonId)
+    .eq("user_id", profile.id)
+    .in("status", ["pending", "approved"])
+    .maybeSingle();
+  if (existing.error) throw new Error("Не удалось проверить существующую заявку.");
+  if (existing.data) {
+    const sameSubmission =
+      existing.data.country_code === data.countryCode &&
+      existing.data.artist === data.artist &&
+      existing.data.song_title === data.songTitle &&
+      existing.data.performance_url === data.performanceUrl;
+    if (sameSubmission) return { ...existing.data, alreadyExists: true };
+    throw new Error("У вас уже есть активная заявка в этом сезоне. Повторную заявку отправить нельзя.");
   }
-  const [countryResult, existingResult, reservationResult, countryHoldResult, songsResult] = await Promise.all([
-    db.from("countries").select("code,name").eq("code", data.countryCode).eq("enabled", true).maybeSingle(),
-    db.from("submissions").select("id").eq("season_id", season.id).eq("user_id", profile.id).in("status", ["pending", "approved"]).maybeSingle(),
-    db.from("season_country_reservations").select("id,country_code,target_season_id,expires_at").eq("user_id", profile.id).eq("status", "reserved").maybeSingle(),
-    db.from("season_country_reservations").select("user_id,target_season_id,expires_at").eq("country_code", data.countryCode).eq("status", "reserved").maybeSingle(),
-    db.from("submissions").select("song_title").eq("season_id", season.id).in("status", ["pending", "approved"]),
-  ]);
-  if (countryResult.error || existingResult.error || reservationResult.error || countryHoldResult.error || songsResult.error) {
-    throw new Error("Не удалось проверить заявку перед отправкой.");
-  }
-  if (!countryResult.data) throw new Error("Выбранная страна недоступна.");
-  if (existingResult.data) throw new Error("У вас уже есть активная заявка в этом сезоне.");
-  const reservation = reservationResult.data || null;
-  if (reservation && (reservation.target_season_id !== season.id || reservation.country_code !== data.countryCode)) {
-    throw new Error("Выбранная страна не совпадает с вашей активной резервацией.");
-  }
-  if (reservation?.expires_at && Date.now() >= Date.parse(reservation.expires_at)) throw new Error("Срок резервации истёк.");
-  if (countryHoldResult.data && (!countryHoldResult.data.expires_at || Date.parse(countryHoldResult.data.expires_at) > Date.now()) && (countryHoldResult.data.user_id !== profile.id || countryHoldResult.data.target_season_id !== season.id)) {
-    throw new Error("Эта страна уже зарезервирована другим участником.");
-  }
-  const duplicateSong = (songsResult.data || []).some((row: any) => normalizeSongKey(row.song_title) === normalizeSongKey(data.songTitle));
-  if (duplicateSong) throw new Error("Эта песня уже выбрана другой страной. Укажите другую композицию.");
 
   let recapPath: string | null = null;
   let photoPath: string | null = null;
   try {
-    recapPath = await saveTelegramMedia(db, token, data.recap.fileId, data.recap.fileSize, "recap", data.recap.mime, data.recap.fileName || null, season.id);
-    photoPath = await saveTelegramMedia(db, token, data.performerPhoto.fileId, data.performerPhoto.fileSize, "photo", data.performerPhoto.mime, data.performerPhoto.fileName || null, season.id);
-    const inserted = await db.from("submissions").insert({
-      season_id: season.id, user_id: profile.id, country_code: data.countryCode,
-      artist: data.artist, song_title: data.songTitle, performance_url: data.performanceUrl,
-      recap_storage_path: recapPath, performer_photo_storage_path: photoPath, status: "pending",
-    }).select("id,status").single();
-    if (inserted.error) {
-      if (inserted.error.code === "23505") throw new Error("Страна, песня или аккаунт уже заняты активной заявкой.");
-      throw new Error("Не удалось отправить заявку: " + inserted.error.message);
-    }
-    if (reservation) {
-      await db.from("season_country_reservations").update({
-        status: "submitted", submission_id: inserted.data.id, updated_at: new Date().toISOString(),
-      }).eq("id", reservation.id).eq("status", "reserved");
-    }
-    await db.from("audit_log").insert({
-      actor_id: profile.id, action: "submission_created", entity_type: "submission", entity_id: inserted.data.id,
-      details: { season_id: season.id, country_code: data.countryCode, source: "telegram_text_assistant" },
+    recapPath = await saveTelegramMedia(
+      db, token, data.recap.fileId, data.recap.fileSize, "recap",
+      data.recap.mime, data.recap.fileName || null, data.seasonId
+    );
+    photoPath = await saveTelegramMedia(
+      db, token, data.performerPhoto.fileId, data.performerPhoto.fileSize, "photo",
+      data.performerPhoto.mime, data.performerPhoto.fileName || null, data.seasonId
+    );
+
+    const saved = await db.rpc("submit_springvision_assistant_registration", {
+      p_season_id: data.seasonId,
+      p_user_id: profile.id,
+      p_country_code: data.countryCode,
+      p_artist: data.artist,
+      p_song_title: data.songTitle,
+      p_performance_url: data.performanceUrl,
+      p_recap_storage_path: recapPath,
+      p_performer_photo_storage_path: photoPath,
     });
-    return inserted.data;
+
+    if (saved.error) {
+      const message = String(saved.error.message || "");
+      if (/registration is closed/i.test(message)) {
+        throw new Error("Регистрация закрылась до завершения отправки. Заявка не была принята.");
+      }
+      if (/active application already exists|already assigned|reserved by another|reservation|already has an active application/i.test(message) || saved.error.code === "23505") {
+        throw new Error("Заявка не отправлена: аккаунт, страна или песня уже заняты либо изменилась резервация.");
+      }
+      throw new Error("Не удалось сохранить заявку. Нажмите «Продолжить», чтобы проверить состояние регистрации.");
+    }
+
+    const row = Array.isArray(saved.data) ? saved.data[0] : saved.data;
+    if (row?.id) return row;
+
+    const recovered = await db.from("submissions").select("id,status")
+      .eq("season_id", data.seasonId).eq("user_id", profile.id)
+      .eq("recap_storage_path", recapPath).eq("performer_photo_storage_path", photoPath)
+      .maybeSingle();
+    if (!recovered.error && recovered.data) return recovered.data;
+    throw new Error("Не удалось получить подтверждение сохранения заявки. Проверьте раздел «Статус».");
   } catch (error) {
-    const paths = [recapPath, photoPath].filter(Boolean) as string[];
-    if (paths.length) await db.storage.from(BUCKET).remove(paths);
+    const recovered = recapPath && photoPath
+      ? await db.from("submissions").select("id,status")
+          .eq("season_id", data.seasonId).eq("user_id", profile.id)
+          .eq("recap_storage_path", recapPath).eq("performer_photo_storage_path", photoPath)
+          .maybeSingle()
+      : { data: null, error: null };
+    if (!recovered.error && recovered.data) return recovered.data;
+
+    const removable: string[] = [];
+    for (const [path, column] of [
+      [recapPath, "recap_storage_path"],
+      [photoPath, "performer_photo_storage_path"],
+    ] as Array<[string | null, string]>) {
+      if (!path) continue;
+      const reference = await db.from("submissions").select("id").eq(column, path).limit(1).maybeSingle();
+      if (!reference.error && !reference.data) removable.push(path);
+    }
+    if (removable.length) {
+      const removed = await db.storage.from(BUCKET).remove(removable);
+      if (removed.error) console.error("Could not remove unreferenced assistant uploads:", removed.error.message);
+    }
     throw error;
   }
 }
@@ -631,73 +715,52 @@ async function saveVotingBallot(db: any, profile: any, kind: "jury" | "televote"
   if (votes.length !== 10 || votes.map((v: any) => Number(v.points)).sort((a: number, b: number) => b - a).join(",") !== POINTS.join(",")) {
     throw new Error("Бюллетень должен содержать все оценки 12, 10 и от 8 до 1 ровно по одному разу.");
   }
-  if (new Set(votes.map((v: any) => String(v.submissionId))).size !== 10) throw new Error("Одной стране нельзя присвоить два набора баллов.");
-  const seasonResult = await db.from("seasons").select("id,title,status,jury_voting_open,jury_deadline,televote_open,televote_deadline")
-    .eq("id", seasonId).maybeSingle();
-  if (seasonResult.error || !seasonResult.data) throw new Error("Сезон не найден.");
-  const season = seasonResult.data;
-  if (kind === "jury") {
-    if (season.status !== "jury_voting" || !season.jury_voting_open || (season.jury_deadline && Date.now() > Date.parse(season.jury_deadline))) {
-      throw new Error("Голосование жюри уже закрыто.");
-    }
-    const [membership, ownSubmission, targetResult] = await Promise.all([
-      db.from("season_jury").select("submission_id").eq("season_id", seasonId).eq("user_id", profile.id).is("revoked_at", null).maybeSingle(),
-      db.from("submissions").select("id").eq("season_id", seasonId).eq("user_id", profile.id).eq("status", "approved").maybeSingle(),
-      db.from("submissions").select("id,user_id,status").eq("season_id", seasonId).eq("status", "approved").in("id", votes.map((v: any) => v.submissionId)),
-    ]);
-    if (membership.error || ownSubmission.error || targetResult.error || !membership.data) throw new Error("Ваше право голоса жюри не подтверждено.");
-    if ((targetResult.data || []).length !== 10) throw new Error("В бюллетене есть недоступная страна.");
-    const ownId = membership.data.submission_id || ownSubmission.data?.id || null;
-    if ((targetResult.data || []).some((row: any) => String(row.id) === String(ownId) || String(row.user_id) === String(profile.id))) {
-      throw new Error("Жюри не может голосовать за собственную страну.");
-    }
-    const previousVotes = await db.from("jury_votes").select("is_random_fallback")
-      .eq("season_id", seasonId).eq("juror_id", profile.id).limit(10);
-    if (previousVotes.error) throw new Error("Не удалось проверить предыдущий бюллетень жюри.");
-    if ((previousVotes.data || []).some((row: any) => row.is_random_fallback)) {
-      throw new Error("Для вашего места жюри уже назначены автоматические оценки. Заменить их нельзя.");
-    }
-    const saved = await db.rpc("replace_springvision_jury_ballot", {
-      p_season_id: seasonId, p_juror_id: profile.id,
-      p_votes: votes.map((v: any) => ({ submissionId: v.submissionId, points: Number(v.points) })),
-    });
-    if (saved.error) throw new Error("Не удалось сохранить бюллетень жюри: " + saved.error.message);
-    await db.from("audit_log").insert({
-      actor_id: profile.id, action: "jury_vote_submitted", entity_type: "season", entity_id: seasonId,
-      details: { source: "telegram_text_assistant" },
-    });
-    return;
+  if (new Set(votes.map((v: any) => String(v.submissionId))).size !== 10) {
+    throw new Error("Одной стране нельзя присвоить два набора баллов.");
   }
-  if (season.status !== "televoting" || !season.televote_open || (season.televote_deadline && Date.now() > Date.parse(season.televote_deadline))) {
-    throw new Error("Телеголосование уже закрыто.");
+
+  const rpcName = kind === "jury"
+    ? "replace_springvision_jury_ballot"
+    : "submit_springvision_televote_ballot";
+  const args = kind === "jury"
+    ? {
+        p_season_id: seasonId,
+        p_juror_id: profile.id,
+        p_votes: votes.map((v: any) => ({ submissionId: v.submissionId, points: Number(v.points) })),
+      }
+    : {
+        p_season_id: seasonId,
+        p_voter_id: profile.id,
+        p_votes: votes.map((v: any) => ({ submissionId: v.submissionId, points: Number(v.points) })),
+      };
+
+  const result = await db.rpc(rpcName, args);
+  if (result.error) {
+    const message = String(result.error.message || "");
+    if (/voting is closed|televoting is closed|jury voting is closed/i.test(message)) {
+      throw new Error(kind === "jury" ? "Голосование жюри уже закрыто." : "Телеголосование уже закрыто.");
+    }
+    if (/automatic fallback/i.test(message)) {
+      throw new Error("Для вашего места жюри уже назначены автоматические оценки. Их нельзя заменить.");
+    }
+    if (/not active|not assigned|right to vote|cannot vote for/i.test(message)) {
+      throw new Error("Не удалось подтвердить ваше право голоса или обнаружена попытка голосовать за свою заявку.");
+    }
+    if (/already been submitted/i.test(message) || result.error.code === "23505") {
+      throw new Error("Ваш голос в этом телеголосовании уже принят.");
+    }
+    if (/approved submission|different targets|score set/i.test(message)) {
+      throw new Error("Бюллетень содержит недоступные заявки или некорректное распределение баллов.");
+    }
+    throw new Error("Не удалось сохранить бюллетень. Проверьте статус голосования и попробуйте ещё раз.");
   }
-  const [already, targets] = await Promise.all([
-    db.from("televote_ballots").select("id").eq("season_id", seasonId).eq("voter_id", profile.id).maybeSingle(),
-    db.from("submissions").select("id").eq("season_id", seasonId).eq("status", "approved").in("id", votes.map((v: any) => v.submissionId)),
-  ]);
-  if (already.error || targets.error) throw new Error("Не удалось проверить телеголосование.");
-  if (already.data) throw new Error("Вы уже отправили голос в этом телеголосовании.");
-  if ((targets.data || []).length !== 10) throw new Error("В бюллетене есть недоступная страна.");
-  const ballot = await db.from("televote_ballots").insert({ season_id: seasonId, voter_id: profile.id }).select("id").single();
-  if (ballot.error) throw new Error(ballot.error.code === "23505" ? "Вы уже отправили голос в этом телеголосовании." : "Не удалось создать бюллетень: " + ballot.error.message);
-  const savedPoints = await db.from("televote_points").insert(votes.map((v: any) => ({
-    ballot_id: ballot.data.id, target_submission_id: v.submissionId, points: Number(v.points),
-  })));
-  if (savedPoints.error) {
-    await db.from("televote_ballots").delete().eq("id", ballot.data.id);
-    throw new Error("Не удалось сохранить баллы телеголосования: " + savedPoints.error.message);
-  }
-  await db.from("audit_log").insert({
-    actor_id: profile.id, action: "televote_submitted", entity_type: "season", entity_id: seasonId,
-    details: { source: "telegram_text_assistant" },
-  });
 }
 
 async function handleRegistration(db: any, profile: any, token: string, chatId: number, telegramId: number, state: any, message: any, text: string, apiKey: string, model: string) {
   const data = state.data || {};
   const command = normalize(text);
   if (["назад", "предыдущий шаг", "вернуться"].includes(command)) {
-    const previous: Record<string, string> = { song: "artist", performanceurl: "song", recap: "performanceUrl", photo: "recap", confirm: "photo" };
+    const previous: Record<string, string> = { song: "artist", performanceurl: "song", verify: "performanceUrl", recap: "verify", photo: "recap", confirm: "photo" };
     if (state.step === "artist" && !state.countryReserved) previous.artist = "country";
     const next = previous[String(state.step || "").toLowerCase()];
     if (!next) {
@@ -708,7 +771,8 @@ async function handleRegistration(db: any, profile: any, token: string, chatId: 
       country: ["countryCode", "artist", "songTitle", "performanceUrl", "recap", "performerPhoto"],
       artist: ["artist", "songTitle", "performanceUrl", "recap", "performerPhoto"],
       song: ["songTitle", "performanceUrl", "recap", "performerPhoto"],
-      performanceUrl: ["performanceUrl", "recap", "performerPhoto"],
+      performanceUrl: ["performanceUrl", "youtubeMetadata", "identityVerification", "recap", "performerPhoto"],
+      verify: ["youtubeMetadata", "identityVerification", "recap", "performerPhoto"],
       recap: ["recap", "performerPhoto"],
       photo: ["performerPhoto"],
     };
@@ -716,7 +780,7 @@ async function handleRegistration(db: any, profile: any, token: string, chatId: 
     state.data = data;
     state.step = next;
     await saveSession(db, telegramId, profile.id, state);
-    const prompts: Record<string, string> = { country: "Выберите свободную страну по номеру или названию.", artist: "Введите имя исполнителя.", song: "Введите название песни.", performanceUrl: "Пришлите ссылку на выступление или клип.", recap: "Повторно отправьте рекап как видео.", photo: "Повторно отправьте фотографию исполнителя." };
+    const prompts: Record<string, string> = { country: "Выберите свободную страну по номеру или названию.", artist: "Введите имя исполнителя.", song: "Введите название песни.", performanceUrl: "Пришлите ссылку на выступление или клип.", verify: "Ответьте «Подтвердить» или вернитесь к ссылке.", recap: "Повторно отправьте рекап как видео.", photo: "Повторно отправьте фотографию исполнителя." };
     await sendText(token, chatId, "Возвращаемся на предыдущий шаг. " + prompts[next]);
     if (next === "country") await sendNumberedList(token, chatId, "Свободные страны", state.countryOptions || [], (country: any, index: number) => (index + 1) + ". " + country.name + " (" + country.code + ")", 3200);
     return;
@@ -801,7 +865,11 @@ async function handleRegistration(db: any, profile: any, token: string, chatId: 
     await sendText(token, chatId, "Проверяю данные и загружаю вложения…");
     const result = await submitRegistration(db, profile, token, state);
     await saveSession(db, telegramId, profile.id, {});
-    await sendText(token, chatId, "✅ Заявка отправлена на модерацию.\nНомер записи: " + result.id + "\nСтатус: " + result.status + ".\n\nОрганизаторы рассмотрят её в панели SpringVision.");
+    if (result.alreadyExists) {
+      await sendText(token, chatId, "ℹ️ Такая заявка уже существует. Новая запись не создавалась.\nНомер записи: " + result.id + "\nСтатус: " + result.status + ".");
+    } else {
+      await sendText(token, chatId, "✅ Заявка отправлена на модерацию.\nНомер записи: " + result.id + "\nСтатус: " + result.status + ".\n\nОрганизаторы рассмотрят её в панели SpringVision.");
+    }
   }
 }
 
@@ -918,14 +986,21 @@ async function handleHome(db: any, profile: any, token: string, chatId: number, 
   else if (["телеголосование", "телеголос", "проголосовать"].some((x) => menu.includes(normalize(x)))) intent = "televote";
   else if (["помощь", "help", "что умеешь"].some((x) => menu.includes(normalize(x)))) intent = "help";
   else if (["продолжить", "continue"].includes(menu)) intent = "continue";
-  else if (["статус", "состояние"].includes(menu)) intent = "status";
+  else if (["статус", "состояние", "status"].includes(menu)) intent = "status";
   else if (["отмена", "cancel"].includes(menu)) intent = "cancel";
   else intent = await classifyIntent(apiKey, model, text);
   if (intent === "register") return beginRegistration(db, profile, telegramId, token, chatId);
   if (intent === "jury") return beginVoting(db, profile, telegramId, token, chatId, "jury");
   if (intent === "televote") return beginVoting(db, profile, telegramId, token, chatId, "televote");
   if (intent === "cancel") return cancelFlow(db, profile, telegramId, token, chatId);
-  if (intent === "status" || intent === "help") return sendUserStatus(db, profile, token, chatId);
+  if (intent === "help") return sendText(token, chatId,
+    "Я текстовый помощник SpringVision.\n\n" +
+    "«Регистрация» — подать заявку, если этап открыт. Подготовьте исполнителя, песню, ссылку на YouTube, рекап до 30 секунд и фото исполнителя.\n\n" +
+    "«Жюри» — распределить оценки 12, 10 и 8–1, если вы назначены в жюри.\n" +
+    "«Телеголосование» — отправить один бюллетень, если оно открыто.\n\n" +
+    "«Статус» — проверить заявку и доступность голосования. «Продолжить» — восстановить незавершённый сценарий. «Назад» — исправить последний шаг. «Отмена» — отменить текущий сценарий.\n\n" +
+    "Исполнитель и название песни проверяются ИИ, но никогда не переписываются автоматически. Голоса и заявки отправляются только после подтверждения.");
+  if (intent === "status") return sendUserStatus(db, profile, token, chatId);
   if (intent === "continue") return resumeConversation(db, profile, telegramId, token, chatId);
   await sendText(token, chatId, "Я текстовый помощник SpringVision. Сейчас умею проводить регистрацию участника, принимать бюллетень жюри и телеголосование.\n\nКоманды: «статус» — проверить ваши возможности; «назад» — исправить предыдущий ответ; «отмена» — завершить сценарий. Голос сохраняется только после подтверждения.");
 }
@@ -939,6 +1014,7 @@ Deno.serve(async (request: Request) => {
   if (request.method === "GET") {
     let webhookConfigured = false;
     let webhookError: string | null = null;
+    let webhookDetails: Record<string, any> | null = null;
     if (token && supabaseUrl && serviceRoleKey && openRouterKey) {
       try {
         const baseUrl = supabaseUrl.endsWith("/") ? supabaseUrl.slice(0, -1) : supabaseUrl;
@@ -948,6 +1024,7 @@ Deno.serve(async (request: Request) => {
           url: webhookUrl,
           secret_token: expectedSecret,
           allowed_updates: ["message", "callback_query"],
+          max_connections: 1,
           drop_pending_updates: false,
         });
         await telegramCall(token, "setMyCommands", {
@@ -959,7 +1036,16 @@ Deno.serve(async (request: Request) => {
             { command: "cancel", description: "Отменить текущий сценарий" },
           ],
         });
-        webhookConfigured = true;
+        const info = await telegramCall(token, "getWebhookInfo");
+        webhookConfigured = String(info.url || "") === webhookUrl;
+        webhookDetails = {
+          urlConfigured: webhookConfigured,
+          pendingUpdates: Number(info.pending_update_count || 0),
+          maxConnections: Number(info.max_connections || 0),
+          lastErrorDate: info.last_error_date ? new Date(Number(info.last_error_date) * 1000).toISOString() : null,
+          lastErrorMessage: typeof info.last_error_message === "string" ? info.last_error_message.slice(0, 240) : null,
+        };
+        if (!webhookConfigured) webhookError = "Telegram не подтвердил адрес вебхука.";
       } catch (error) {
         webhookError = error instanceof Error ? error.message : "Не удалось настроить Telegram webhook.";
         console.error("Assistant webhook setup failed:", webhookError);
@@ -967,8 +1053,9 @@ Deno.serve(async (request: Request) => {
     }
     return json({
       ok: true, service: "SpringVision Text Assistant", status: "active",
+      model,
       configured: Boolean(token && supabaseUrl && serviceRoleKey && openRouterKey),
-      webhookConfigured, webhookError,
+      webhookConfigured, webhookError, webhookDetails,
       missing: [!token ? "SPRINGVISION_ASSISTANT_BOT_TOKEN" : null, !openRouterKey ? "OPENROUTER_API_KEY" : null].filter(Boolean),
     });
   }
@@ -989,13 +1076,52 @@ Deno.serve(async (request: Request) => {
   const chatType = message?.chat?.type || callback?.message?.chat?.type || "";
   if (!chatId || !telegramId || (chatType && chatType !== "private")) return json({ ok: true, ignored: true });
   const db = createClient(supabaseUrl, serviceRoleKey, { auth: { persistSession: false, autoRefreshToken: false } });
-  const claimed = await db.from("springvision_assistant_updates").insert({ update_id: updateId }).select("update_id").maybeSingle();
-  if (claimed.error?.code === "23505") return json({ ok: true, duplicate: true });
-  if (claimed.error) { console.error("Assistant update claim failed:", claimed.error.message); return json({ ok: false, error: "Temporary database error." }, 503); }
+  const claimed = await db.from("springvision_assistant_updates").insert({
+    update_id: updateId,
+    status: "processing",
+    processing_started_at: new Date().toISOString(),
+  }).select("update_id").maybeSingle();
+
+  if (claimed.error?.code === "23505") {
+    const previous = await db.from("springvision_assistant_updates")
+      .select("status,processing_started_at").eq("update_id", updateId).maybeSingle();
+    if (previous.error) return json({ ok: false, error: "Temporary database error." }, 503);
+    if (!previous.data) return json({ ok: false, error: "Update claim could not be recovered." }, 503);
+    if (previous.data.status === "processed") return json({ ok: true, duplicate: true });
+    const ageMs = Date.now() - Date.parse(previous.data.processing_started_at || "");
+    if (previous.data.status === "processing" && Number.isFinite(ageMs) && ageMs < 180000) {
+      return json({ ok: false, error: "Update is still processing." }, 503);
+    }
+    const reclaimed = await db.from("springvision_assistant_updates").update({
+      status: "processing",
+      processing_started_at: new Date().toISOString(),
+      processed_at: null,
+      last_error: null,
+    }).eq("update_id", updateId).neq("status", "processed").select("update_id").maybeSingle();
+    if (reclaimed.error) return json({ ok: false, error: "Could not reclaim update." }, 503);
+    if (!reclaimed.data) return json({ ok: true, duplicate: true });
+  } else if (claimed.error) {
+    console.error("Assistant update claim failed:", claimed.error.message);
+    return json({ ok: false, error: "Temporary database error." }, 503);
+  }
+
+  const finish = async (payload: Record<string, any> = { ok: true }) => {
+    const completed = await db.from("springvision_assistant_updates").update({
+      status: "processed",
+      processed_at: new Date().toISOString(),
+      last_error: null,
+    }).eq("update_id", updateId);
+    if (completed.error) {
+      console.error("Assistant update completion failed:", completed.error.message);
+      return json({ ok: false, error: "Could not finalize update." }, 503);
+    }
+    return json(payload);
+  };
+
   try {
     if (callback?.data === "check_link") await telegramCall(token, "answerCallbackQuery", { callback_query_id: callback.id });
     const text = String(message?.text || (callback?.data === "check_link" ? "Проверить привязку" : "")).trim();
-    if (!message && callback?.data !== "check_link") return json({ ok: true, ignored: true });
+    if (!message && callback?.data !== "check_link") return await finish({ ok: true, ignored: true });
     if (text.startsWith("/start") || text === "Начать") {
       const existingLink = await findLink(db, telegramId);
       if (existingLink) {
@@ -1009,42 +1135,59 @@ Deno.serve(async (request: Request) => {
       } else {
         await startLink(db, token, chatId);
       }
-      return json({ ok: true });
+      return await finish({ ok: true });
     }
     if (text === "Проверить привязку" || callback?.data === "check_link") {
       const link = await findLink(db, telegramId);
       if (!link) {
         await sendText(token, chatId, "Пока не вижу подтверждения. Откройте основной бот по ссылке из предыдущего сообщения, нажмите START и затем проверьте ещё раз.");
-        return json({ ok: true });
+        return await finish({ ok: true });
       }
       const profile = await loadProfile(db, telegramId);
       if (!profile) {
         await sendText(token, chatId, "Привязка подтверждена, но профиль SpringVision не найден. Откройте основное мини-приложение один раз и вернитесь сюда.");
-        return json({ ok: true });
+        return await finish({ ok: true });
       }
       await sendText(token, chatId, "✅ Аккаунт привязан.\nЗдравствуйте, " + (profile.display_name || "участник") + "! Проверяю сохранённый прогресс…", KEYBOARD);
       await resumeConversation(db, profile, telegramId, token, chatId);
-      return json({ ok: true });
+      return await finish({ ok: true });
     }
     const link = await findLink(db, telegramId);
-    if (!link) { await startLink(db, token, chatId); return json({ ok: true }); }
+    if (!link) { await startLink(db, token, chatId); return await finish({ ok: true }); }
     const profile = await loadProfile(db, telegramId);
     if (!profile) {
       await sendText(token, chatId, "Аккаунт пока не найден в SpringVision. Откройте основное мини-приложение один раз, затем вернитесь сюда.");
-      return json({ ok: true });
+      return await finish({ ok: true });
     }
-    if (["отмена", "/cancel"].includes(normalize(text))) {
+    if (["отмена", "cancel"].includes(normalize(text))) {
       await cancelFlow(db, profile, telegramId, token, chatId);
-      return json({ ok: true });
+      return await finish({ ok: true });
     }
-    if (["статус", "состояние", "/status"].includes(normalize(text))) {
+    if (["статус", "состояние", "status"].includes(normalize(text))) {
       await sendUserStatus(db, profile, token, chatId);
-      return json({ ok: true });
+      return await finish({ ok: true });
     }
-    if (["продолжить", "/continue"].includes(normalize(text))) {
-      await resumeConversation(db, profile, telegramId, token, chatId);
-      return json({ ok: true });
+    if (["продолжить", "continue"].includes(normalize(text))) {
+      const currentState = await getSession(db, telegramId, profile.id);
+      if (currentState.flow === "registration" && currentState.step === "verify") {
+        await handleRegistration(db, profile, token, chatId, telegramId, currentState, message || {}, text, openRouterKey, model);
+      } else {
+        await resumeConversation(db, profile, telegramId, token, chatId);
+      }
+      return await finish({ ok: true });
     }
+    if (["помощь", "help", "/help"].includes(normalize(text))) {
+      await sendText(token, chatId,
+        "Помощь SpringVision\n\n" +
+        "Регистрация: страна → исполнитель → песня → ссылка YouTube → проверка ИИ → рекап до 30 секунд → фото → подтверждение.\n" +
+        "Исполнитель и песня остаются в исходном написании: ИИ только проверяет их и показывает замечания.\n\n" +
+        "Жюри: 12, 10 и 8–1 баллов, по одной оценке каждой стране.\n" +
+        "Телеголосование: один бюллетень на аккаунт.\n\n" +
+        "«Продолжить» — восстановить сценарий, «Назад» — исправить шаг, «Отмена» — прекратить текущий сценарий.\n" +
+        "Ни заявка, ни голос не отправляются без итогового подтверждения.");
+      return await finish({ ok: true });
+    }
+
     const state = await getSession(db, telegramId, profile.id);
     const menuAction = normalize(text);
     const actionFlow =
@@ -1060,7 +1203,7 @@ Deno.serve(async (request: Request) => {
           (state.flow === "registration" ? "регистрация" : state.flow === "jury" ? "голосование жюри" : "телеголосование") +
           ". Чтобы не потерять введённые данные, сначала нажмите «Продолжить» или «Отмена». Новый сценарий пока не запущен.");
       }
-      return json({ ok: true });
+      return await finish({ ok: true });
     }
     if (state.flow === "registration") {
       await handleRegistration(db, profile, token, chatId, telegramId, state, message || {}, text, openRouterKey, model);
@@ -1074,10 +1217,21 @@ Deno.serve(async (request: Request) => {
       await db.from("springvision_assistant_link_challenges").delete().is("linked_at", null).lt("expires_at", new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString());
       await db.from("springvision_assistant_sessions").delete().lt("expires_at", new Date().toISOString());
     }
-    return json({ ok: true });
+    return await finish({ ok: true });
   } catch (error) {
     console.error("SpringVision assistant error:", error);
-    try { await sendText(token, chatId, error instanceof Error ? error.message : "Произошла ошибка. Попробуйте ещё раз."); } catch { /* delivery failure */ }
-    return json({ ok: true, handled: "error" });
+    try {
+      await sendText(token, chatId, error instanceof Error ? error.message : "Произошла ошибка. Попробуйте ещё раз.");
+      return await finish({ ok: true, handled: "error" });
+    } catch (deliveryError) {
+      const failure = await db.from("springvision_assistant_updates").update({
+        status: "failed",
+        processing_started_at: new Date().toISOString(),
+        last_error: String(error instanceof Error ? error.message : "handler error").slice(0, 240),
+      }).eq("update_id", updateId);
+      if (failure.error) console.error("Could not mark failed webhook update:", failure.error.message);
+      console.error("Could not deliver assistant error response:", deliveryError);
+      return json({ ok: false, error: "Temporary delivery failure." }, 503);
+    }
   }
 });
