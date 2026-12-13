@@ -53,6 +53,7 @@
   let currentIsAdmin = false;
   let reservedCountryCodes = new Set();
   let currentCountryReservation = null;
+  let currentTemporaryCountryReservation = null;
   let stateLoading = false;
   let lastStateLoadedAt = 0;
   let lastArchiveLoadedAt = 0;
@@ -197,6 +198,20 @@
           ? `Страна зарезервирована за вами. Отправьте полную заявку не позднее ${formatMoscowDateTime(reservation.expires_at)} (МСК), иначе резервация освободится.`
           : 'Страна зарезервирована за вами. Крайний срок отправки заявки появится после установки даты окончания регистрации.';
         hint.hidden = false;
+      }
+    } else {
+      const temporaryReservation = currentTemporaryCountryReservation;
+      if (temporaryReservation && currentSeason?.id === temporaryReservation.season_id && temporaryReservation.status === 'reserved') {
+        const country = sortedCountries.find(item => item.code === temporaryReservation.country_code);
+        if (country) {
+          setCountry(country);
+          countrySelect.disabled = true;
+          countryPickerTrigger.disabled = true;
+          hint.textContent = temporaryReservation.expires_at
+            ? `Ваша бронь действует до ${formatMoscowDateTime(temporaryReservation.expires_at)} (МСК). Страна закреплена только за вами на 3 часа. Подать заявку можно здесь или в текстовом боте.`
+            : 'Страна временно забронирована за вами. Подать заявку можно здесь или в текстовом боте.';
+          hint.hidden = false;
+        }
       }
     }
     openDialog('applicationDialog');
@@ -1946,6 +1961,7 @@
       currentSeason = state.season;
       reservedCountryCodes = new Set(state.reservedCountryCodes || []);
       currentCountryReservation = state.countryReservation || null;
+      currentTemporaryCountryReservation = state.temporaryCountryReservation || null;
       const registrationStartsAt = currentSeason.registration_opens_at ? Date.parse(currentSeason.registration_opens_at) : NaN;
       const registrationEndsAt = currentSeason.registration_closes_at ? Date.parse(currentSeason.registration_closes_at) : NaN;
       const hasRegistrationWindow = Number.isFinite(registrationStartsAt) &&
