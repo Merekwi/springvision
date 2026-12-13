@@ -725,11 +725,18 @@ Deno.serve(async (request) => {
   };
   const expireCountryReservations = async () => {
     const now = new Date().toISOString();
-    const result = await db.from("season_country_reservations")
-      .update({ status: "expired", updated_at: now })
-      .eq("status", "reserved")
-      .lte("expires_at", now);
-    if (result.error) throw new Error("Не удалось обновить сроки резерваций: " + result.error.message);
+    const [longTermResult, temporaryResult] = await Promise.all([
+      db.from("season_country_reservations")
+        .update({ status: "expired", updated_at: now })
+        .eq("status", "reserved").not("expires_at", "is", null).lte("expires_at", now),
+      db.from("season_country_temporary_reservations")
+        .update({ status: "expired", updated_at: now })
+        .eq("status", "reserved").lte("expires_at", now)
+    ]);
+    if (longTermResult.error || temporaryResult.error) {
+      throw new Error("Не удалось обновить сроки резерваций: " +
+        (longTermResult.error?.message || temporaryResult.error?.message));
+    }
   };
   const seasonById = async (id: string) => {
     const result = await db.from("seasons").select("*").eq("id", id).maybeSingle();
@@ -1549,7 +1556,7 @@ ${link}
         const seasonResult = await db.from("seasons").select("*").not("status", "eq", "archived").order("season_number", { ascending: false }).limit(1).maybeSingle();
         if (seasonResult.error) throw new Error(seasonResult.error.message);
         const season = seasonResult.data;
-        if (!season) return json({ profile, isAdmin, season: null, submissions: [], countries: [], reservedCountryCodes: [], ownSubmissionId: null, juryResults: null, televoteResults: null, overallResults: null, countryReservation: null, juryEligible: false, hasTelevoted: false });
+        if (!season) return json({ profile, isAdmin, season: null, submissions: [], countries: [], reservedCountryCodes: [], ownSubmissionId: null, juryResults: null, televoteResults: null, overallResults: null, countryReservation: null, temporaryCountryReservation: null, juryEligible: false, hasTelevoted: false });
         const [juryRole, ownTelevoteBallot] = await Promise.all([
           db.from("season_jury").select("user_id,submission_id").eq("season_id", season.id).eq("user_id", profile.id).is("revoked_at", null).maybeSingle(),
           db.from("televote_ballots").select("id").eq("season_id", season.id).eq("voter_id", profile.id).maybeSingle(),
@@ -1617,20 +1624,38 @@ ${link}
           [...jury, ...televote].forEach((row: { submission_id: string; points: number }) => sum.set(String(row.submission_id), (sum.get(String(row.submission_id)) || 0) + row.points));
           overallResults = [...sum.entries()].map(([submission_id, points]) => ({ submission_id, points })).sort((a,b) => b.points - a.points);
         }
-        const [reservedResult, reservationHoldsResult] = await Promise.all([
+        const [reservedResult, reservationHoldsResult, temporaryHoldsResult] = await Promise.all([
           db.from("submissions").select("country_code").eq("season_id", season.id).in("status", ["pending","approved"]),
           db.from("season_country_reservations").select("user_id,country_code,source_season_id,expires_at")
-            .eq("target_season_id", season.id).eq("status", "reserved")
+            .eq("target_season_id", season.id).eq("status", "reserved"),
+          db.from("season_country_temporary_reservations").select("id,user_id,country_code,expires_at")
+            .eq("season_id", season.id).eq("status", "reserved").gt("expires_at", new Date().toISOString())
         ]);
-        if (reservedResult.error || reservationHoldsResult.error) throw new Error("Не удалось загрузить занятые страны.");
+        if (reservedResult.error || reservationHoldsResult.error || temporaryHoldsResult.error) {
+          throw new Error("Не удалось загрузить занятые страны.");
+        }
         const reservedCountrySet = new Set((reservedResult.data || []).map(row => row.country_code));
         let countryReservation: any = null;
+        let temporaryCountryReservation: any = null;
         for (const hold of reservationHoldsResult.data || []) {
           if (hold.user_id === profile.id) {
             countryReservation = {
               country_code: hold.country_code,
               source_season_id: hold.source_season_id,
               target_season_id: season.id,
+              expires_at: hold.expires_at,
+              status: "reserved"
+            };
+          } else {
+            reservedCountrySet.add(hold.country_code);
+          }
+        }
+        for (const hold of temporaryHoldsResult.data || []) {
+          if (hold.user_id === profile.id) {
+            temporaryCountryReservation = {
+              id: hold.id,
+              country_code: hold.country_code,
+              season_id: season.id,
               expires_at: hold.expires_at,
               status: "reserved"
             };
@@ -1659,7 +1684,7 @@ ${link}
           // Reacquire recap URLs only when clicked; photo previews receive short-lived signed links.
           return { ...safeRow, recap_url: null, performer_photo_url };
         }));
-        return json({ profile, isAdmin, season: publicSeason, submissions: submissionsWithUrls, countries: countriesResult.data || [], reservedCountryCodes, countryReservation, ownSubmissionId, juryResults, televoteResults, overallResults, juryEligible: Boolean(juryRole.data), hasTelevoted });
+        return json({ profile, isAdmin, season: publicSeason, submissions: submissionsWithUrls, countries: countriesResult.data || [], reservedCountryCodes, countryReservation, temporaryCountryReservation, ownSubmissionId, juryResults, televoteResults, overallResults, juryEligible: Boolean(juryRole.data), hasTelevoted });
       }
 
       case "submit_application": {
@@ -1685,15 +1710,24 @@ ${link}
           throw new Error("Регистрация сейчас закрыта.");
         }
         await expireCountryReservations();
-        const [country, userReservationResult, countryHoldResult] = await Promise.all([
+        const [country, userReservationResult, countryHoldResult, temporaryUserHoldResult, temporaryCountryHoldResult] = await Promise.all([
           db.from("countries").select("code").eq("code", countryCode).eq("enabled", true).maybeSingle(),
           db.from("season_country_reservations").select("id,country_code,target_season_id,expires_at")
             .eq("user_id", profile.id).eq("status", "reserved").maybeSingle(),
           db.from("season_country_reservations").select("user_id,target_season_id")
-            .eq("country_code", countryCode).eq("status", "reserved").maybeSingle()
+            .eq("country_code", countryCode).eq("status", "reserved").maybeSingle(),
+          db.from("season_country_temporary_reservations").select("id,country_code,expires_at")
+            .eq("season_id", seasonId).eq("user_id", profile.id).eq("status", "reserved")
+            .gt("expires_at", new Date(now).toISOString()).maybeSingle(),
+          db.from("season_country_temporary_reservations").select("user_id,expires_at")
+            .eq("season_id", seasonId).eq("country_code", countryCode).eq("status", "reserved")
+            .gt("expires_at", new Date(now).toISOString()).maybeSingle()
         ]);
         if (!country.data) throw new Error("Страна не найдена или недоступна.");
-        if (userReservationResult.error || countryHoldResult.error) throw new Error("Не удалось проверить резервацию страны.");
+        if (userReservationResult.error || countryHoldResult.error ||
+            temporaryUserHoldResult.error || temporaryCountryHoldResult.error) {
+          throw new Error("Не удалось проверить резервацию страны.");
+        }
         const userReservation = userReservationResult.data || null;
         if (userReservation && userReservation.target_season_id !== seasonId) {
           throw new Error("У вас есть резервация страны для другого сезона. Сначала используйте её или дождитесь освобождения.");
@@ -1707,6 +1741,14 @@ ${link}
         if (countryHoldResult.data &&
             (countryHoldResult.data.user_id !== profile.id || countryHoldResult.data.target_season_id !== seasonId)) {
           throw new Error("Эта страна зарезервирована другим участником.");
+        }
+        const temporaryUserHold = temporaryUserHoldResult.data || null;
+        const temporaryCountryHold = temporaryCountryHoldResult.data || null;
+        if (temporaryUserHold && temporaryUserHold.country_code !== countryCode) {
+          throw new Error("У вас забронирована другая страна. Выберите её или отмените бронь в текстовом боте.");
+        }
+        if (temporaryCountryHold && temporaryCountryHold.user_id !== profile.id) {
+          throw new Error("Эта страна забронирована другим участником на 3 часа.");
         }
 
         const activeSongs = await db.from("submissions").select("song_title")
@@ -1743,7 +1785,11 @@ ${link}
             .eq("id", userReservation.id).eq("status", "reserved");
           if (fulfilled.error) console.error("Application saved but reservation could not be marked fulfilled:", fulfilled.error);
         }
-        await writeAudit("submission_created", "submission", result.data.id, { season_id: seasonId, country_code: countryCode, used_country_reservation: Boolean(userReservation) });
+        await writeAudit("submission_created", "submission", result.data.id, {
+          season_id: seasonId, country_code: countryCode,
+          used_country_reservation: Boolean(userReservation),
+          used_temporary_country_reservation: Boolean(temporaryUserHold)
+        });
         try { await saveSpringVisionArchiveSnapshot(db, seasonId); }
         catch (archiveError) { console.error("Application saved, but archive snapshot refresh failed:", result.data.id, archiveError); }
         return json({ ok: true, submission: result.data, message: "Заявка отправлена на модерацию." });
