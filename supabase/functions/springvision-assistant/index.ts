@@ -6,6 +6,7 @@ const PRIMARY_BOT_USERNAME = "SpringVisionnbot";
 const KEYBOARD = {
   keyboard: [
     [{ text: "Продолжить" }, { text: "Регистрация" }],
+    [{ text: "Забронировать страну" }, { text: "Отменить бронь" }],
     [{ text: "Жюри" }, { text: "Телеголосование" }],
     [{ text: "Статус" }, { text: "Помощь" }],
     [{ text: "Проверить привязку" }, { text: "Отмена" }],
@@ -97,10 +98,10 @@ async function askOpenRouter(apiKey: string, model: string, system: string, user
 async function classifyIntent(apiKey: string, model: string, text: string) {
   const result = await askOpenRouter(
     apiKey, model,
-    "Ты маршрутизатор текстового бота SpringVision. По сообщению выбери ровно один intent из register, jury, televote, help, cancel, unknown. Не выполняй действий, не придумывай факты. Верни JSON: {\"intent\":\"...\"}.",
+    "Ты маршрутизатор текстового бота SpringVision. По сообщению выбери ровно один intent из register, reserve, cancel_reservation, jury, televote, help, cancel, unknown. Не выполняй действий, не придумывай факты. Верни JSON: {\"intent\":\"...\"}.",
     JSON.stringify({ message: text }),
   );
-  const allowed = ["register", "jury", "televote", "help", "cancel", "unknown"];
+  const allowed = ["register", "reserve", "cancel_reservation", "jury", "televote", "help", "cancel", "unknown"];
   return allowed.includes(String(result.intent)) ? String(result.intent) : "unknown";
 }
 
@@ -245,6 +246,12 @@ async function resumeConversation(db: any, profile: any, telegramId: number, tok
     await sendText(token, chatId, "У вас нет незавершённого сценария. Выберите действие:", KEYBOARD);
     return;
   }
+  if (state.flow === "country_reservation") {
+    await sendText(token, chatId, "Вы выбираете страну для временной брони. После выбора она будет закреплена за вами на 3 часа. Зарегистрироваться можно здесь или в Mini App.");
+    await sendNumberedList(token, chatId, "Свободные страны для брони", state.countryOptions || [],
+      (country: any, index: number) => (index + 1) + ". " + country.name + " (" + country.code + ")", 3200);
+    return;
+  }
   if (state.flow === "registration") {
     const data = state.data || {};
     const prompts: Record<string, string> = {
@@ -328,16 +335,23 @@ async function latestSeason(db: any) {
 
 async function listAvailableCountries(db: any, seasonId: string, profileId: string) {
   const nowIso = new Date().toISOString();
-  const expired = await db.from("season_country_reservations").update({ status: "expired", updated_at: nowIso })
-    .eq("status", "reserved").not("expires_at", "is", null).lte("expires_at", nowIso);
-  if (expired.error) throw new Error("Не удалось обновить срок резервации страны.");
-  const [countriesResult, submissionsResult, reservationsResult, ownReservationResult] = await Promise.all([
+  const [expired, temporaryExpired] = await Promise.all([
+    db.from("season_country_reservations").update({ status: "expired", updated_at: nowIso })
+      .eq("status", "reserved").not("expires_at", "is", null).lte("expires_at", nowIso),
+    db.from("season_country_temporary_reservations").update({ status: "expired", updated_at: nowIso })
+      .eq("status", "reserved").lte("expires_at", nowIso),
+  ]);
+  if (expired.error || temporaryExpired.error) throw new Error("Не удалось обновить срок резервации страны.");
+  const [countriesResult, submissionsResult, reservationsResult, ownReservationResult, temporaryReservationsResult] = await Promise.all([
     db.from("countries").select("code,name").eq("enabled", true).order("name", { ascending: true }),
     db.from("submissions").select("country_code").eq("season_id", seasonId).in("status", ["pending", "approved"]),
     db.from("season_country_reservations").select("country_code,user_id,target_season_id,expires_at").eq("status", "reserved"),
     db.from("season_country_reservations").select("country_code,target_season_id,expires_at").eq("user_id", profileId).eq("status", "reserved").maybeSingle(),
+    db.from("season_country_temporary_reservations").select("country_code,user_id,expires_at")
+      .eq("season_id", seasonId).eq("status", "reserved").gt("expires_at", nowIso),
   ]);
-  if (countriesResult.error || submissionsResult.error || reservationsResult.error || ownReservationResult.error) {
+  if (countriesResult.error || submissionsResult.error || reservationsResult.error ||
+      ownReservationResult.error || temporaryReservationsResult.error) {
     throw new Error("Не удалось получить список свободных стран.");
   }
   const occupied = new Set((submissionsResult.data || []).map((r: any) => String(r.country_code)));
@@ -348,14 +362,31 @@ async function listAvailableCountries(db: any, seasonId: string, profileId: stri
     throw new Error("Срок вашей резервации страны истёк. Свяжитесь с организатором.");
   }
   if (ownReservation && ownReservation.target_season_id === seasonId) {
-    return { countries: (countriesResult.data || []).filter((c: any) => c.code === ownReservation.country_code), ownReservation };
+    return {
+      countries: (countriesResult.data || []).filter((c: any) => c.code === ownReservation.country_code),
+      ownReservation, ownTemporaryReservation: null
+    };
   }
   if (ownReservation) throw new Error("У вас есть действующая резервация страны для другого сезона. Сначала используйте её или дождитесь освобождения.");
-  const heldByOthers = new Set(reservations.filter((r: any) => r.user_id !== profileId).map((r: any) => String(r.country_code)));
-  const available = (countriesResult.data || []).filter((c: any) => !occupied.has(String(c.code)) && !heldByOthers.has(String(c.code)));
-  return { countries: available, ownReservation: null };
-}
 
+  const temporaryReservations = temporaryReservationsResult.data || [];
+  const ownTemporaryReservation = temporaryReservations.find((r: any) => String(r.user_id) === String(profileId)) || null;
+  if (ownTemporaryReservation) {
+    return {
+      countries: (countriesResult.data || []).filter((c: any) => c.code === ownTemporaryReservation.country_code),
+      ownReservation: null, ownTemporaryReservation
+    };
+  }
+
+  const heldByOthers = new Set([
+    ...reservations.filter((r: any) => String(r.user_id) !== String(profileId)).map((r: any) => String(r.country_code)),
+    ...temporaryReservations.filter((r: any) => String(r.user_id) !== String(profileId)).map((r: any) => String(r.country_code)),
+  ]);
+  const available = (countriesResult.data || []).filter((c: any) =>
+    !occupied.has(String(c.code)) && !heldByOthers.has(String(c.code))
+  );
+  return { countries: available, ownReservation: null, ownTemporaryReservation: null };
+}
 function resolveCountry(raw: string, options: any[]) {
   const key = normalize(raw);
   if (!key) return null;
@@ -503,19 +534,133 @@ async function beginRegistration(db: any, profile: any, telegramId: number, toke
   if (!result.countries.length) throw new Error("Сейчас нет свободных стран для регистрации.");
   const state: Record<string, any> = {
     flow: "registration",
-    step: result.ownReservation ? "artist" : "country",
-    data: { seasonId: season.id, seasonTitle: season.title, countryCode: result.ownReservation?.country_code || null },
+    step: (result.ownReservation || result.ownTemporaryReservation) ? "artist" : "country",
+    data: {
+      seasonId: season.id, seasonTitle: season.title,
+      countryCode: result.ownReservation?.country_code || result.ownTemporaryReservation?.country_code || null,
+      temporaryReservationExpiresAt: result.ownTemporaryReservation?.expires_at || null,
+    },
     countryOptions: result.countries,
-    countryReserved: Boolean(result.ownReservation),
+    countryReserved: Boolean(result.ownReservation || result.ownTemporaryReservation),
   };
   await saveSession(db, telegramId, profile.id, state);
   if (result.ownReservation) {
-    await sendText(token, chatId, "Вы регистрируетесь в сезоне «" + season.title + "».\nВаша резервация закрепляет страну: " + result.countries[0].name + " (" + result.countries[0].code + ").\n\nКак называется исполнитель?");
+    await sendText(token, chatId, "Вы регистрируетесь в сезоне «" + season.title + "».\nВаша долгосрочная резервация закрепляет страну: " + result.countries[0].name + " (" + result.countries[0].code + ").\n\nКак называется исполнитель?");
+  } else if (result.ownTemporaryReservation) {
+    await sendText(token, chatId,
+      "Вы регистрируетесь в сезоне «" + season.title + "».\nВаша бронь на 3 часа закрепляет страну: " +
+      result.countries[0].name + " (" + result.countries[0].code + ").\n" +
+      "Бронь действует до " + new Date(result.ownTemporaryReservation.expires_at).toLocaleString("ru-RU", { timeZone: "Europe/Moscow" }) +
+      " (МСК). Вы также можете закончить регистрацию в Mini App.\n\nКак называется исполнитель?");
   } else {
     await sendText(token, chatId, "Регистрация в сезоне «" + season.title + "». Ниже перечислены доступные страны. Номер можно отправить отдельно.");
     await sendNumberedList(token, chatId, "Свободные страны", result.countries,
       (country: any, index: number) => (index + 1) + ". " + country.name + " (" + country.code + ")", 3200);
   }
+}
+
+async function beginTemporaryCountryReservation(db: any, profile: any, telegramId: number, token: string, chatId: number) {
+  const season = await latestSeason(db);
+  if (!season || season.status !== "registration" || !isOpenWindow(season.registration_opens_at, season.registration_closes_at)) {
+    await sendText(token, chatId, "Сейчас регистрация закрыта. Забронировать страну можно только во время открытого приёма заявок.");
+    return;
+  }
+  const existingSubmission = await db.from("submissions").select("id,country_code")
+    .eq("season_id", season.id).eq("user_id", profile.id).in("status", ["pending", "approved"]).maybeSingle();
+  if (existingSubmission.error) throw new Error("Не удалось проверить вашу текущую заявку.");
+  if (existingSubmission.data) {
+    await sendText(token, chatId, "У вас уже есть активная заявка в этом сезоне (" + existingSubmission.data.country_code + "). Бронировать вторую страну нельзя.");
+    return;
+  }
+  const now = new Date().toISOString();
+  const [ownTemp, ownLong] = await Promise.all([
+    db.from("season_country_temporary_reservations")
+      .select("country_code,expires_at").eq("season_id", season.id).eq("user_id", profile.id)
+      .eq("status", "reserved").gt("expires_at", now).maybeSingle(),
+    db.from("season_country_reservations")
+      .select("country_code,target_season_id,expires_at").eq("user_id", profile.id)
+      .eq("status", "reserved").maybeSingle(),
+  ]);
+  if (ownTemp.error || ownLong.error) throw new Error("Не удалось проверить ваши текущие резервации.");
+  if (ownTemp.data) {
+    const country = await db.from("countries").select("name").eq("code", ownTemp.data.country_code).maybeSingle();
+    await sendText(token, chatId,
+      "У вас уже забронирована страна " + (country.data?.name || ownTemp.data.country_code.toUpperCase()) +
+      ". Она закреплена до " + new Date(ownTemp.data.expires_at).toLocaleString("ru-RU", { timeZone: "Europe/Moscow" }) +
+      " (МСК). Продолжите регистрацию здесь или в Mini App. Для освобождения нажмите «Отменить бронь».");
+    return;
+  }
+  if (ownLong.data) {
+    await sendText(token, chatId, ownLong.data.target_season_id === season.id
+      ? "У вас уже есть долгосрочная резервация страны на этот сезон. Нажмите «Регистрация», чтобы использовать её."
+      : "У вас уже есть резервация страны для другого сезона. Сначала используйте её или дождитесь освобождения.");
+    return;
+  }
+
+  const available = await listAvailableCountries(db, season.id, profile.id);
+  if (!available.countries.length) {
+    await sendText(token, chatId, "Сейчас нет свободных стран для брони.");
+    return;
+  }
+  const state = {
+    flow: "country_reservation",
+    step: "country",
+    data: { seasonId: season.id, seasonTitle: season.title },
+    countryOptions: available.countries,
+  };
+  await saveSession(db, telegramId, profile.id, state);
+  await sendText(token, chatId,
+    "Выберите свободную страну. После выбора она будет закреплена за вами на 3 часа.\n" +
+    "В течение этого времени можно подать заявку как здесь, в текстовом боте, так и через Mini App.\n" +
+    "Бронь не является заявкой и автоматически освободится по истечении срока.");
+  await sendNumberedList(token, chatId, "Свободные страны для брони", available.countries,
+    (country: any, index: number) => (index + 1) + ". " + country.name + " (" + country.code + ")", 3200);
+}
+
+async function finishTemporaryCountryReservation(db: any, profile: any, telegramId: number, token: string, chatId: number, state: any, raw: string, apiKey: string, model: string) {
+  const country = await chooseCountryFromMessage(raw, state.countryOptions || [], apiKey, model);
+  if (!country) {
+    await sendText(token, chatId, "Не нашёл эту страну среди свободных. Отправьте номер из списка или точное название.");
+    return;
+  }
+  const result = await db.rpc("reserve_springvision_country_3h", {
+    p_season_id: state.data?.seasonId,
+    p_user_id: profile.id,
+    p_country_code: country.code,
+  });
+  if (result.error) {
+    const message = String(result.error.message || "");
+    if (/already has an active application/i.test(message)) throw new Error("У вас уже есть активная заявка в этом сезоне.");
+    if (/already reserved|already booked|already occupied|already.*reservation/i.test(message)) throw new Error("Эта страна или ваша бронь уже занята. Обновите список и выберите другую.");
+    throw new Error(message || "Не удалось забронировать страну.");
+  }
+  const row = Array.isArray(result.data) ? result.data[0] : result.data;
+  if (!row?.expires_at) throw new Error("Бронь создана, но не удалось получить срок её действия. Проверьте раздел «Статус».");
+  await saveSession(db, telegramId, profile.id, {});
+  const deadline = new Date(row.expires_at).toLocaleString("ru-RU", { timeZone: "Europe/Moscow" });
+  await sendText(token, chatId,
+    "✅ Страна " + country.name + " (" + country.code + ") забронирована за вами до " + deadline + " (МСК).\n\n" +
+    "Теперь вы можете нажать «Регистрация» в этом боте или открыть Mini App и отправить заявку от того же аккаунта. " +
+    "После отправки заявки бронь автоматически закроется. Если передумали, нажмите «Отменить бронь».");
+}
+
+async function cancelTemporaryCountryReservation(db: any, profile: any, token: string, chatId: number) {
+  const now = new Date().toISOString();
+  const updated = await db.from("season_country_temporary_reservations")
+    .update({ status: "cancelled", updated_at: now })
+    .eq("user_id", profile.id).eq("status", "reserved").gt("expires_at", now)
+    .select("id,season_id,country_code");
+  if (updated.error) throw new Error("Не удалось отменить бронь: " + updated.error.message);
+  if (!updated.data?.length) {
+    await sendText(token, chatId, "У вас нет действующей временной брони.");
+    return;
+  }
+  await db.from("audit_log").insert({
+    actor_id: profile.id, action: "country_temporary_reservation_cancelled",
+    entity_type: "country_temporary_reservation", entity_id: updated.data[0].id,
+    details: { season_id: updated.data[0].season_id, country_code: updated.data[0].country_code }
+  });
+  await sendText(token, chatId, "Бронь отменена. Страна снова доступна остальным участникам.", KEYBOARD);
 }
 
 function buildVotingCountryKeyboard(state: any, page = 0) {
@@ -1408,13 +1553,18 @@ async function cancelFlow(db: any, profile: any, telegramId: number, token: stri
 async function sendUserStatus(db: any, profile: any, token: string, chatId: number) {
   const season = await latestSeason(db);
   if (!season) { await sendText(token, chatId, "Сейчас в SpringVision нет активного сезона."); return; }
-  const [submissionResult, juryResult, televoteResult] = await Promise.all([
+  const [submissionResult, juryResult, televoteResult, temporaryReservationResult] = await Promise.all([
     db.from("submissions").select("status,artist,song_title,country_code,moderation_comment,created_at")
       .eq("season_id", season.id).eq("user_id", profile.id).order("created_at", { ascending: false }).limit(1).maybeSingle(),
     db.from("season_jury").select("user_id").eq("season_id", season.id).eq("user_id", profile.id).is("revoked_at", null).maybeSingle(),
     db.from("televote_ballots").select("id").eq("season_id", season.id).eq("voter_id", profile.id).maybeSingle(),
+    db.from("season_country_temporary_reservations").select("country_code,expires_at")
+      .eq("season_id", season.id).eq("user_id", profile.id).eq("status", "reserved")
+      .gt("expires_at", new Date().toISOString()).maybeSingle(),
   ]);
-  if (submissionResult.error || juryResult.error || televoteResult.error) throw new Error("Не удалось загрузить статус аккаунта.");
+  if (submissionResult.error || juryResult.error || televoteResult.error || temporaryReservationResult.error) {
+    throw new Error("Не удалось загрузить статус аккаунта.");
+  }
   const lines = ["Сезон: " + season.title + "."];
   lines.push(season.status === "registration" && isOpenWindow(season.registration_opens_at, season.registration_closes_at)
     ? "Регистрация: открыта." : "Регистрация: закрыта.");
@@ -1425,6 +1575,11 @@ async function sendUserStatus(db: any, profile: any, token: string, chatId: numb
     if (submission.moderation_comment) lines.push("Комментарий организатора: " + submission.moderation_comment);
   } else {
     lines.push("Вашей заявки в этом сезоне пока нет.");
+  }
+  if (temporaryReservationResult.data) {
+    const country = await db.from("countries").select("name").eq("code", temporaryReservationResult.data.country_code).maybeSingle();
+    lines.push("Временная бронь: " + (country.data?.name || temporaryReservationResult.data.country_code.toUpperCase()) +
+      " до " + new Date(temporaryReservationResult.data.expires_at).toLocaleString("ru-RU", { timeZone: "Europe/Moscow" }) + " (МСК).");
   }
   const juryActuallyOpen = Boolean(season.jury_voting_open) && (!season.jury_deadline || Date.now() <= Date.parse(season.jury_deadline));
   const televoteActuallyOpen = Boolean(season.televote_open) && (!season.televote_deadline || Date.now() <= Date.parse(season.televote_deadline));
@@ -1450,6 +1605,8 @@ async function handleHome(db: any, profile: any, token: string, chatId: number, 
   const menu = normalize(text);
   let intent = "";
   if (["регистрация", "заявка", "подать заявку", "зарегистрироваться"].some((x) => menu.includes(normalize(x)))) intent = "register";
+  else if (["забронировать страну", "бронь", "забронировать"].some((x) => menu.includes(normalize(x)))) intent = "reserve";
+  else if (["отменить бронь", "снять бронь"].some((x) => menu.includes(normalize(x)))) intent = "cancel_reservation";
   else if (["жюри", "голос жюри", "оценки"].some((x) => menu.includes(normalize(x)))) intent = "jury";
   else if (["телеголосование", "телеголос", "проголосовать"].some((x) => menu.includes(normalize(x)))) intent = "televote";
   else if (["помощь", "help", "что умеешь"].some((x) => menu.includes(normalize(x)))) intent = "help";
@@ -1458,12 +1615,15 @@ async function handleHome(db: any, profile: any, token: string, chatId: number, 
   else if (["отмена", "cancel"].includes(menu)) intent = "cancel";
   else intent = await classifyIntent(apiKey, model, text);
   if (intent === "register") return beginRegistration(db, profile, telegramId, token, chatId);
+  if (intent === "reserve") return beginTemporaryCountryReservation(db, profile, telegramId, token, chatId);
+  if (intent === "cancel_reservation") return cancelTemporaryCountryReservation(db, profile, token, chatId);
   if (intent === "jury") return beginVoting(db, profile, telegramId, token, chatId, "jury");
   if (intent === "televote") return beginVoting(db, profile, telegramId, token, chatId, "televote");
   if (intent === "cancel") return cancelFlow(db, profile, telegramId, token, chatId);
   if (intent === "help") return sendText(token, chatId,
     "Я текстовый помощник SpringVision.\n\n" +
     "«Регистрация» — подать заявку, если этап открыт. Подготовьте исполнителя, песню, ссылку на YouTube, рекап до 30 секунд и фото исполнителя.\n\n" +
+    "«Забронировать страну» — закрепить свободную страну только за вашим аккаунтом на 3 часа. Зарегистрироваться с ней можно здесь или в Mini App. «Отменить бронь» — освободить её раньше.\n\n" +
     "«Жюри» — распределить оценки 12, 10 и 8–1, если вы назначены в жюри.\n" +
     "«Телеголосование» — отправить один бюллетень, если оно открыто.\n\n" +
     "«Статус» — проверить заявку и доступность голосования. «Продолжить» — восстановить незавершённый сценарий. «Назад» — исправить последний шаг. «Отмена» — отменить текущий сценарий.\n\n" +
@@ -1501,6 +1661,7 @@ Deno.serve(async (request: Request) => {
             { command: "help", description: "Помощь и доступные действия" },
             { command: "status", description: "Проверить статус аккаунта" },
             { command: "continue", description: "Продолжить незавершённый сценарий" },
+            { command: "reserve", description: "Забронировать страну на 3 часа" },
             { command: "cancel", description: "Отменить текущий сценарий" },
           ],
         });
@@ -1679,6 +1840,34 @@ Deno.serve(async (request: Request) => {
 
     const state = await getSession(db, telegramId, profile.id);
     const menuAction = normalize(text);
+    const reserveAction = ["забронировать страну", "забронировать", "бронь", "reserve", "/reserve"].includes(menuAction);
+    const cancelBookingAction = ["отменить бронь", "снять бронь", "cancel reservation", "/unreserve"].includes(menuAction);
+    if (reserveAction) {
+      if (state.flow && state.flow !== "country_reservation") {
+        await sendText(token, chatId, "Сначала завершите текущий сценарий или нажмите «Отмена». Бронь страны запускается отдельно.", KEYBOARD);
+      } else {
+        await beginTemporaryCountryReservation(db, profile, telegramId, token, chatId);
+      }
+      return await finish({ ok: true });
+    }
+    if (cancelBookingAction) {
+      if (state.flow === "registration" || state.flow === "jury" || state.flow === "televote") {
+        await sendText(token, chatId, "Сначала завершите или отмените текущий сценарий, затем снимите бронь.", KEYBOARD);
+      } else {
+        if (state.flow === "country_reservation") await saveSession(db, telegramId, profile.id, {});
+        await cancelTemporaryCountryReservation(db, profile, token, chatId);
+      }
+      return await finish({ ok: true });
+    }
+    if (state.flow === "country_reservation") {
+      if (["отмена", "назад", "cancel"].includes(menuAction)) {
+        await saveSession(db, telegramId, profile.id, {});
+        await sendText(token, chatId, "Выбор страны для брони отменён. Никакая страна не была забронирована.", KEYBOARD);
+      } else {
+        await finishTemporaryCountryReservation(db, profile, telegramId, token, chatId, state, text, openRouterKey, model);
+      }
+      return await finish({ ok: true });
+    }
     const actionFlow =
       ["регистрация", "заявка"].includes(menuAction) ? "registration" :
       ["жюри", "голос жюри"].includes(menuAction) ? "jury" :
