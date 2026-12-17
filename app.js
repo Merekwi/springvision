@@ -1999,7 +1999,7 @@
         archived: 'Архив сезона: выступления и результаты.'
       };
       const registrationDescription = canApplyNow
-        ? `Приём заявок до ${formatMoscowDateTime(currentSeason.registration_closes_at)} МСК. Подготовь песню, ссылку, фото исполнителя и 30-секундный рекап.`
+        ? `Приём заявок до ${formatMoscowDateTime(currentSeason.registration_closes_at)} МСК. Подготовь песню, ссылку, фото исполнителя и рекап до 50 МБ без ограничения длительности.`
         : registrationUpcoming
           ? `Регистрация откроется ${formatMoscowDateTime(currentSeason.registration_opens_at)} МСК.`
           : 'Приём заявок закрыт. Следи здесь за жеребьёвкой, выступлениями и голосованием.';
