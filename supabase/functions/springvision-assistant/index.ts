@@ -259,7 +259,7 @@ async function resumeConversation(db: any, profile: any, telegramId: number, tok
       artist: "Продолжим регистрацию. Как называется исполнитель?",
       song: "Продолжим регистрацию. Как называется песня?",
       performanceUrl: "Продолжим регистрацию. Пришлите ссылку на выступление или клип.",
-      recap: "Продолжим регистрацию. Отправьте рекап как видео MP4, WebM или MOV (до 50 МБ).",
+      recap: "Продолжим регистрацию. Отправьте рекап как видео MP4, WebM или MOV (до 20 МБ в текстовом боте; до 50 МБ в Mini App).",
       photo: "Продолжим регистрацию. Отправьте фотографию исполнителя (JPG, PNG или WebP, до 10 МБ).",
       verify: "Проверка исполнителя и песни завершена или требует ручной проверки. Вы можете подтвердить исходные данные или вернуться к редактированию.",
       confirm: "Вы остановились на подтверждении заявки. Проверьте данные ниже и подтвердите отправку или отмените её.",
@@ -781,10 +781,10 @@ function hasMediaSignature(bytes: Uint8Array, mime: string) {
 
 async function saveTelegramMedia(db: any, token: string, fileId: string, fileSize: number | null, role: "recap" | "photo", mimeHint: string | null, fileName: string | null, seasonId: string) {
   const maxBytes = role === "photo" ? 10 * 1024 * 1024 : 20 * 1024 * 1024;
-  if (fileSize && fileSize > maxBytes) throw new Error(role === "photo" ? "Фото должно быть не больше 10 МБ." : "Рекап должен быть не больше 50 МБ.");
+  if (fileSize && fileSize > maxBytes) throw new Error(role === "photo" ? "Фото должно быть не больше 10 МБ." : "Текстовый бот не может скачать рекап больше 20 МБ из-за ограничения Telegram. Для файла до 50 МБ отправьте заявку через Mini App основного бота @SpringVisionnbot.");
   const info = await telegramCall(token, "getFile", { file_id: fileId });
   const reportedSize = Number(info.file_size || fileSize || 0);
-  if (reportedSize > maxBytes) throw new Error(role === "photo" ? "Фото должно быть не больше 10 МБ." : "Рекап должен быть не больше 50 МБ.");
+  if (reportedSize > maxBytes) throw new Error(role === "photo" ? "Фото должно быть не больше 10 МБ." : "Текстовый бот не может скачать рекап больше 20 МБ из-за ограничения Telegram. Для файла до 50 МБ отправьте заявку через Mini App основного бота @SpringVisionnbot.");
   const filePath = String(info.file_path || "");
   if (!filePath) throw new Error("Telegram не вернул путь к файлу.");
   const downloaded = await fetch("https://api.telegram.org/file/bot" + token + "/" + filePath);
@@ -1154,7 +1154,7 @@ async function handleRegistration(db: any, profile: any, token: string, chatId: 
     if (["подтвердить", "подтверждаю", "продолжить", "continue", "оставить как есть", "да", "верно"].includes(command)) {
       state.step = "recap";
       await saveSession(db, telegramId, profile.id, state);
-      await sendText(token, chatId, "Исходные данные подтверждены и оставлены без изменений. Теперь отправьте рекап как видео MP4, WebM или MOV (до 50 МБ).");
+      await sendText(token, chatId, "Исходные данные подтверждены и оставлены без изменений. Отправьте рекап MP4, WebM или MOV до 20 МБ. Файлы до 50 МБ можно загрузить через Mini App основного бота @SpringVisionnbot.");
       return;
     }
     if (["изменить исполнителя", "исполнитель"].includes(command)) {
@@ -1614,7 +1614,7 @@ async function handleHome(db: any, profile: any, token: string, chatId: number, 
   if (intent === "cancel") return cancelFlow(db, profile, telegramId, token, chatId);
   if (intent === "help") return sendText(token, chatId,
     "Я текстовый помощник SpringVision.\n\n" +
-    "«Регистрация» — подать заявку, если этап открыт. Подготовьте исполнителя, песню, ссылку на YouTube, рекап до 50 МБ и фото исполнителя.\n\n" +
+    "«Регистрация» — подать заявку, если этап открыт. Подготовьте исполнителя, песню, ссылку на YouTube, рекап до 20 МБ для текстового бота или до 50 МБ для Mini App, и фото исполнителя.\n\n" +
     "«Забронировать страну» — закрепить свободную страну только за вашим аккаунтом на 3 часа. Зарегистрироваться с ней можно здесь или в Mini App. «Отменить бронь» — освободить её раньше.\n\n" +
     "«Жюри» — распределить оценки 12, 10 и 8–1, если вы назначены в жюри.\n" +
     "«Телеголосование» — отправить один бюллетень, если оно открыто.\n\n" +
@@ -1821,7 +1821,7 @@ Deno.serve(async (request: Request) => {
     if (["помощь", "help", "/help"].includes(normalize(text))) {
       await sendText(token, chatId,
         "Помощь SpringVision\n\n" +
-        "Регистрация: страна → исполнитель → песня → ссылка YouTube → проверка ИИ → рекап до 50 МБ → фото → подтверждение.\n" +
+        "Регистрация: страна → исполнитель → песня → ссылка YouTube → проверка ИИ → рекап до 20 МБ в текстовом боте (до 50 МБ в Mini App) → фото → подтверждение.\n" +
         "Исполнитель и песня остаются в исходном написании: ИИ только проверяет их и показывает замечания.\n\n" +
         "«Забронировать страну» — закрепить свободную страну за вами на 3 часа. Зарегистрироваться можно здесь или в Mini App. «Отменить бронь» — освободить её раньше.\n\n" +
         "Жюри: 12, 10 и 8–1 баллов, по одной оценке каждой стране.\n" +
