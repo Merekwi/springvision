@@ -1191,16 +1191,8 @@ async function handleRegistration(db: any, profile: any, token: string, chatId: 
       await sendText(token, chatId, "Жду видео рекапа. Отправьте MP4, WebM или MOV именно как видео, а не как документ.");
       return;
     }
-    if (!file.duration) {
-      await sendText(token, chatId, "Не удалось определить длительность. Отправьте ролик именно как видео, не как документ.");
-      return;
-    }
-    if (file.duration > 30) {
-      await sendText(token, chatId, "Рекап длится " + file.duration + " секунд. Нужен ролик не длиннее 30 секунд. Обрежьте его и отправьте снова.");
-      return;
-    }
-    if (file.fileSize && file.fileSize > 20 * 1024 * 1024) {
-      await sendText(token, chatId, "Рекап больше 20 МБ. Сожмите видео до 20 МБ или меньше.");
+    if (file.fileSize && file.fileSize > 50 * 1024 * 1024) {
+      await sendText(token, chatId, "Рекап больше 50 МБ. Отправьте видео до 50 МБ.");
       return;
     }
     data.recap = file;
