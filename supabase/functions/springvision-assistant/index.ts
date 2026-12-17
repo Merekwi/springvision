@@ -1188,11 +1188,11 @@ async function handleRegistration(db: any, profile: any, token: string, chatId: 
   if (state.step === "recap") {
     const file = attachmentFromMessage(message, "recap");
     if (!file) {
-      await sendText(token, chatId, "Жду видео рекапа. Отправьте MP4, WebM или MOV именно как видео, а не как документ.");
+      await sendText(token, chatId, "Жду рекап в формате MP4, WebM или MOV. Можно отправить как видео или как документ. Лимит этого бота — 20 МБ; файлы до 50 МБ загружайте через Mini App @SpringVisionnbot.");
       return;
     }
-    if (file.fileSize && file.fileSize > 50 * 1024 * 1024) {
-      await sendText(token, chatId, "Рекап больше 50 МБ. Отправьте видео до 50 МБ.");
+    if (file.fileSize && file.fileSize > 20 * 1024 * 1024) {
+      await sendText(token, chatId, "Этот файл больше 20 МБ. Текстовый бот не может скачать его из-за ограничения Telegram. Для рекапа до 50 МБ отправьте заявку через Mini App основного бота @SpringVisionnbot.");
       return;
     }
     data.recap = file;
