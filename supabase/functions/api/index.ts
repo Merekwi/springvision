@@ -1696,7 +1696,7 @@ ${link}
         const performanceUrl = String(body.performanceUrl || "").trim();
         const recap = form.get("recap");
         const performerPhoto = form.get("performerPhoto");
-        if (!(recap instanceof File)) throw new Error("Прикрепите 30-секундный рекап.");
+        if (!(recap instanceof File) || !recap.size) throw new Error("Прикрепите рекап. Ограничения по длительности нет; размер файла — до 50 МБ.");
         if (!(performerPhoto instanceof File)) throw new Error("Прикрепите фото представителя.");
         if (!performerPhoto.size || performerPhoto.size > 10 * 1024 * 1024) throw new Error("Фото представителя должно быть не пустым и не превышать 10 МБ.");
         const photoTypes: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
