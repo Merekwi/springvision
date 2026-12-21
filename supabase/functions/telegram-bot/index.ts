@@ -97,33 +97,6 @@ async function sendDirect(token: string, chatId: number, text: string) {
 }
 
 
-async function sendUbmVotingArticle(token: string, chatId: number) {
-  const text =
-    "<b>🎤 SPRINGVISION · UNITED BY MUSIC</b>\n\n" +
-    "<b>ОТБОР UBM — ТВОЙ ГОЛОС РЕШАЕТ</b>\n\n" +
-    "В специальном голосовании представлены три песни. Прослушай композиции, сравни их и выбери ту, которая заслуживает твоей поддержки.\n\n" +
-    "🗳 Каждый участник может отдать только один голос.\n" +
-    "📊 Промежуточные результаты доступны на странице голосования.\n\n" +
-    "<b>Выбери фаворита и поддержи его!</b>";
-  const sent = await telegramCall(token, "sendMessage", {
-    chat_id: chatId,
-    text,
-    parse_mode: "HTML",
-    disable_web_page_preview: true,
-    reply_markup: {
-      inline_keyboard: [[
-        { text: "Голосовать в отборе", url: "https://t.me/SpringVisionnbot?startapp=ubm" }
-      ]]
-    }
-  });
-  if (!sent.ok) {
-    const error = new Error(String(sent.description || "Telegram sendMessage failed"));
-    (error as any).telegramStatus = Number(sent.httpStatus || 500);
-    throw error;
-  }
-}
-
-
 async function sendOwnerJuryReportNow(db: any, token: string, ownerTelegramId: number) {
   const active = await db.from("seasons").select("id,title,season_number,jury_deadline")
     .eq("status", "jury_voting").eq("jury_voting_open", true);
@@ -279,13 +252,6 @@ Deno.serve(async (request: Request) => {
         } else {
           await sendReply(token, chatId, Number(message.message_id));
         }
-      }
-    } else if (command === "/ubm_post" || command === "/отбор") {
-      const ownerId = Number(Deno.env.get("SPRINGVISION_OWNER_TELEGRAM_ID") || 0);
-      if (!ownerId || chatId !== ownerId) {
-        await sendReply(token, chatId, Number(message.message_id));
-      } else {
-        await sendUbmVotingArticle(token, chatId);
       }
     } else if (command === "/shame_report" || command === "/таблица") {
       const ownerId = Number(Deno.env.get("SPRINGVISION_OWNER_TELEGRAM_ID") || 0);
