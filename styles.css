@@ -1711,6 +1711,14 @@ body:before{
 .egg-credit{margin-top:8px;color:#9777ac;font-size:8px;font-weight:900;text-decoration:none}
 .egg-credit:hover{text-decoration:underline}
 .secret-artist.is-speaking .egg-bubble{display:block;animation:sv-photo-popup .3s cubic-bezier(.2,.8,.2,1)}
+.season-main{overflow:visible}
+.hero-art{animation:sv-scene-entry 1.25s cubic-bezier(.2,.8,.2,1) both}
+.season-card:after,.info-card:after,.step-card:after{content:'✧';position:absolute;right:18px;top:15px;color:rgba(193,149,203,.55);font-size:23px;pointer-events:none;animation:sv-twinkle 3s ease-in-out infinite}
+.info-card:nth-child(3):after{content:'❄';color:rgba(113,169,193,.65);animation-duration:4s}
+.season-section:before{content:'✦　•　✧　•　✦　•　✧';display:block;position:absolute;right:5%;top:20px;color:rgba(185,154,194,.48);font-size:14px;letter-spacing:7px;animation:sv-lights 5s ease-in-out infinite}
+.recaps-section:after{content:'❄';position:absolute;right:4%;bottom:22px;color:rgba(143,184,212,.45);font-size:60px;text-shadow:0 10px 24px rgba(106,145,192,.15);animation:sv-moon-float 8s ease-in-out infinite;pointer-events:none}
+.rules-section:after{content:'🎁';position:absolute;right:2%;top:18px;font-size:26px;opacity:.42;filter:drop-shadow(0 5px 8px rgba(86,75,129,.2));animation:sv-present-float 4s ease-in-out infinite;pointer-events:none}
+@keyframes sv-scene-entry{0%{opacity:0;filter:blur(16px) brightness(.7)}100%{opacity:1;filter:blur(0) brightness(1)}}
 .winter-confetti{
  position:fixed;z-index:100;top:38vh;left:50%;pointer-events:none;color:#f6d48b;font-size:20px;
  text-shadow:0 0 15px rgba(247,214,145,.7);animation:sv-confetti 2.2s cubic-bezier(.15,.75,.3,1) var(--confetti-delay) forwards;
