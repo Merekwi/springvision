@@ -1703,6 +1703,12 @@ body:before{
 .egg-jj{left:46%;top:-23px;animation-delay:-2.7s}
 .egg-vab{right:18%;top:112px;animation-delay:-.8s}
 .egg-joker{left:3%;bottom:7%;animation-delay:-3.6s}
+.egg-maneskin{width:84px;height:70px}
+.egg-maneskin .egg-photo{width:84px;height:70px;object-position:center 25%}
+.egg-joker{width:84px;height:66px}
+.egg-joker .egg-photo{width:84px;height:66px;object-position:center 37%}
+.egg-vab{width:72px;height:76px}
+.egg-vab .egg-photo{width:72px;height:76px;object-position:center 28%}
 .egg-loreen .egg-bubble,.egg-nemo .egg-bubble,.egg-maneskin .egg-bubble,.egg-vab .egg-bubble{left:auto;right:calc(100% + 12px);border-radius:15px 15px 4px 15px}
 .egg-jj .egg-bubble{left:50%;right:auto;top:auto;bottom:calc(100% + 10px);transform:translateX(-50%) translateZ(30px);border-radius:15px}
 .egg-bubble{
@@ -1777,9 +1783,9 @@ html[data-theme="dark"] .egg-credit{color:#d6b1f0}
 @keyframes sv-mic-sway{0%,100%{transform:translateX(-50%) rotate(-7deg)}50%{transform:translateX(-50%) rotate(7deg)}}
 @keyframes sv-clock-glow{0%,100%{box-shadow:0 0 0 7px rgba(242,211,151,.08),0 0 28px rgba(244,208,139,.25),inset 0 0 18px rgba(255,255,255,.12)}50%{box-shadow:0 0 0 12px rgba(242,211,151,.1),0 0 45px rgba(244,208,139,.55),inset 0 0 28px rgba(255,255,255,.2)}}
 @keyframes sv-firework{0%{transform:scale(.35) rotate(0);opacity:0}35%{opacity:1}100%{transform:scale(1.5) rotate(45deg);opacity:0}}
-@keyframes sv-quest-idle{0%,100%{transform:translateY(0) rotate(0)}50%{transform:translateY(-5px) rotate(2deg)}}
+@keyframes sv-quest-idle{0%,100%{translate:0 0;rotate:0deg}50%{translate:0 -5px;rotate:2deg}}
 @keyframes sv-found-pop{0%{transform:scale(.75) rotate(-10deg)}55%{transform:scale(1.2) rotate(6deg)}100%{transform:scale(1) rotate(0)}}
-@keyframes sv-photo-peek{0%,100%{transform:translateY(0) rotate(-3deg)}50%{transform:translateY(-8px) rotate(3deg)}}
+@keyframes sv-photo-peek{0%,100%{translate:0 0;rotate:-3deg}50%{translate:0 -8px;rotate:3deg}}
 @keyframes sv-ending-reveal{from{opacity:0;transform:translateY(16px) scale(.96);filter:blur(7px)}to{opacity:1;transform:translateY(0) scale(1);filter:none}}
 @keyframes sv-photo-popup{from{opacity:0;transform:translateZ(30px) translateX(-8px) scale(.94)}to{opacity:1;transform:translateZ(30px) translateX(0) scale(1)}}
 @keyframes sv-confetti{0%{opacity:1;transform:translate3d(0,0,0) rotate(0) scale(.65)}100%{opacity:0;transform:translate3d(var(--confetti-x),var(--confetti-y),0) rotate(620deg) scale(1.45)}}
@@ -1817,7 +1823,7 @@ html[data-theme="dark"] .egg-credit{color:#d6b1f0}
  .section-heading h2{font-size:26px}
  .snowman-fab{right:6px;bottom:7px;transform:scale(.86);transform-origin:bottom right}
  .secret-artist{transform:scale(.8);transform-origin:top left}
- .egg-bubble{position:fixed;left:50vw;right:auto;top:auto;bottom:125px;width:min(224px,82vw);transform:translateX(-50%);border-radius:16px;z-index:90}
+ .secret-artist.is-speaking .egg-bubble{position:fixed;left:50vw;right:auto;top:auto;bottom:125px;width:min(224px,82vw);transform:translateX(-50%);border-radius:16px;z-index:90}
  .egg-kari{left:0;bottom:0}.egg-loreen{right:0;top:100px}
  .egg-nemo{right:0;top:110px}.egg-baby{left:0;top:110px}
  .egg-maneskin{right:1%;top:105px}.egg-jj{left:42%;top:-15px}
@@ -1837,7 +1843,7 @@ html[data-theme="dark"] .egg-credit{color:#d6b1f0}
  .winter-story{padding-inline:15px}
  .winter-story-heading h2{font-size:27px}
  .quest-copy strong{font-size:15px}
- .egg-bubble{width:min(210px,82vw);padding:10px;left:50vw;right:auto;top:auto;bottom:118px;transform:translateX(-50%)}
+ .secret-artist.is-speaking .egg-bubble{width:min(210px,82vw);padding:10px;left:50vw;right:auto;top:auto;bottom:118px;transform:translateX(-50%)}
  .secret-artist.is-speaking .egg-photo{width:75px;height:92px}
 }
 @media(prefers-reduced-motion:reduce){
