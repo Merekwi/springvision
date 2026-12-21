@@ -1851,3 +1851,154 @@ html[data-theme="dark"] .egg-credit{color:#d6b1f0}
  .sv-reveal{opacity:1;transform:none;filter:none}
  .winter-snow-layer{display:none}
 }
+
+/* Mobile repair pass: keep every component inside the viewport and stop overlays colliding. */
+@media(max-width:760px){
+ :root{--sv-mobile-gutter:12px}
+ html,body{width:100%;max-width:100%;overflow-x:clip}
+ body{min-width:320px;background-attachment:scroll}
+ *,*::before,*::after{box-sizing:border-box}
+ .app-shell{width:100%;max-width:100%;margin:0;padding:0 var(--sv-mobile-gutter);overflow:visible}
+ main,.topbar,.footer,.section,.hero,.winter-story{min-width:0;max-width:100%}
+ main{width:100%;overflow:visible}
+ img,video,iframe,canvas,svg{max-width:100%}
+ h1,h2,h3,h4,p,small,strong,span,a,button,label{min-width:0;overflow-wrap:anywhere}
+ button,input,select,textarea{max-width:100%}
+ .topbar{display:grid;grid-template-columns:minmax(0,1fr) 38px 40px;align-items:center;width:100%;height:64px;min-height:64px;gap:7px;margin:0;padding:5px 0;border-radius:0 0 16px 16px}
+ .brand{width:100%;min-width:0;overflow:hidden}
+ .brand-logo{width:min(126px,100%);height:43px;max-width:100%;object-position:left center}
+ .menu-toggle{display:grid;place-items:center;width:38px;height:38px;min-width:38px;padding:0;font-size:20px}
+ .theme-toggle{width:40px;height:38px;min-width:40px;padding:0;display:grid;place-items:center;border-radius:11px}
+ .theme-toggle-label{display:none!important}.theme-toggle-icon{font-size:17px}
+ .topbar nav{display:none;position:absolute;top:calc(100% + 8px);left:0;right:0;width:100%;max-height:calc(100dvh - 92px);overflow-y:auto;z-index:80;padding:13px;border:1px solid rgba(255,255,255,.55);border-radius:16px;background:rgba(242,246,255,.97)!important;box-shadow:0 18px 42px rgba(24,35,72,.25);align-items:stretch;flex-direction:column;gap:5px}
+ .topbar nav.nav-open{display:flex}.topbar nav a{display:block;padding:10px 9px;border-radius:10px;font-size:13px}
+ .topbar nav .button{width:100%;min-height:42px}
+ html[data-theme="dark"] .topbar nav{background:rgba(28,39,65,.98)!important}
+ .hero.winter-hero{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;width:100%;min-width:0;min-height:0;height:auto;gap:8px;margin:13px 0 20px;padding:25px 15px 16px;border-radius:23px;overflow:hidden}
+ .hero-copy{width:100%;min-width:0;max-width:100%;order:0}
+ .hero .eyebrow{font-size:8px;letter-spacing:1.35px;line-height:1.5;flex-wrap:wrap}
+ .hero h1{width:100%;max-width:100%;margin:14px 0 12px;font-size:clamp(29px,8.1vw,39px);line-height:1.15;letter-spacing:-.55px;overflow-wrap:normal;word-break:normal;text-wrap:pretty}
+ .hero h1 span{display:inline;white-space:normal;overflow-wrap:normal}
+ .hero-copy>p{max-width:100%;font-size:12px;line-height:1.72}
+ .hero-actions{display:flex;flex-wrap:wrap;gap:9px 13px;margin-top:18px}
+ .hero-actions .button{flex:1 1 145px;min-width:0;padding:11px 12px;font-size:11px}
+ .hero-actions .text-link{flex:1 1 125px;min-width:0;font-size:10px}
+ .hero-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;width:100%;margin-top:22px;align-items:start}
+ .hero-stats div{min-width:0;margin:0;padding:0 6px 0 0;gap:3px}
+ .hero-stats strong{font-size:clamp(11px,3.4vw,14px);line-height:1.35;overflow-wrap:anywhere}
+ .hero-stats span{font-size:8px;line-height:1.3;overflow-wrap:anywhere}
+ .hero-art{display:block;position:relative;width:100%;min-width:0;max-width:100%;height:250px;min-height:250px;margin:8px 0 0;overflow:hidden;transform:none}
+ .hero-art:before{width:190px;height:190px;filter:blur(35px)}
+ .orbit-one{width:min(245px,82vw);height:165px}.orbit-two{width:190px;height:230px}
+ .stage-card{left:50%;top:50%;width:min(205px,68vw);height:210px;transform:translate(-50%,-50%) perspective(900px) rotateY(-7deg) rotateX(4deg);border-radius:22px}
+ .stage-label{font-size:8px;letter-spacing:2px}.stage-heart{font-size:69px;line-height:1.08}.stage-wave{gap:3px;transform:scale(.8)}
+ .stage-caption{font-size:7px;letter-spacing:1.6px;margin-top:12px}
+ .hero-moon{font-size:28px;right:9%;top:4%}
+ .winter-tree{left:0;bottom:-3px;transform:scale(.48);transform-origin:bottom left;opacity:.85}
+ .winter-present{width:37px;height:32px;transform:scale(.72)}
+ .present-one{right:4%;bottom:3%}.present-two{left:auto;right:5%;top:2%;transform:scale(.58) rotate(-13deg)}
+ .hero-ornament{font-size:23px}.ornament-one{left:15%;top:0}.ornament-two{right:5%;bottom:12%}
+ .floating-chip{display:none}
+ .hero-art .secret-artist{position:absolute!important;left:5px!important;top:5px!important;right:auto!important;bottom:auto!important;width:46px;height:58px;margin:0;z-index:12}
+ .hero-art .secret-artist .egg-photo{width:46px;height:58px}
+ .winter-story{position:relative;left:auto;width:auto;max-width:none;transform:none;margin:24px calc(-1 * var(--sv-mobile-gutter)) 12px;padding:35px var(--sv-mobile-gutter) 29px;overflow:hidden}
+ .winter-story-inner{width:100%;max-width:100%;min-width:0}
+ .winter-story-heading{width:100%;max-width:100%;margin:0 auto 23px}
+ .winter-story-heading .eyebrow{justify-content:center;text-align:center;font-size:8px;letter-spacing:1px}
+ .winter-story-heading h2{width:100%;margin:12px 0 10px;font-size:clamp(25px,7vw,33px);line-height:1.18;letter-spacing:-.4px;overflow-wrap:normal;text-wrap:balance}
+ .winter-story-heading h2 span{display:inline}.winter-story-heading p{max-width:100%;font-size:11px;line-height:1.7}
+ .winter-chapters{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;width:100%;min-width:0}
+ .winter-chapter{width:100%;min-width:0;max-width:100%;padding:14px;border-radius:17px;overflow:hidden}
+ .chapter-number{font-size:8px;letter-spacing:1px;flex-wrap:wrap}
+ .chapter-art{width:100%;height:112px;min-height:112px;margin:10px 0 13px;border-radius:13px}
+ .winter-chapter h3{font-size:15px;line-height:1.3;overflow-wrap:anywhere}
+ .winter-chapter p{font-size:10px;line-height:1.7}.chapter-quote{font-size:10px;line-height:1.5}
+ .train-engine{font-size:56px;top:25px}.clock-face{width:84px;height:84px;font-size:20px}
+ .winter-quest{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;width:100%;min-width:0;margin-top:17px;padding:14px;border-radius:17px}
+ .quest-copy{width:100%;min-width:0}.quest-copy strong{font-size:15px;line-height:1.35}.quest-copy small{font-size:10px;line-height:1.55}
+ .quest-items{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;width:100%;min-width:0}
+ .winter-gift{width:100%;min-width:0;height:65px;border-radius:13px}.winter-gift span{font-size:24px}
+ .winter-secret-ending{width:100%;min-width:0;padding:13px;border-radius:13px}
+ .winter-secret-ending>strong{font-size:15px;line-height:1.35}.winter-secret-ending>p{font-size:10px;line-height:1.65}
+ .section{width:100%;min-width:0;padding:39px 0}
+ .section-heading{display:flex;flex-direction:column;align-items:flex-start;gap:8px;width:100%;min-width:0}
+ .section-heading>div{width:100%;min-width:0}
+ .section-heading h2{max-width:100%;font-size:clamp(22px,6.6vw,29px);line-height:1.2;overflow-wrap:anywhere}
+ .section-subtitle{max-width:100%;font-size:11px;line-height:1.6}
+ .status-pill,.count-pill{max-width:100%;white-space:normal;overflow-wrap:anywhere}
+ .season-grid,.steps-grid,.admin-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;width:100%;min-width:0}
+ .season-main{grid-row:auto;min-width:0}
+ .season-card,.info-card,.step-card,.admin-tile{width:100%;min-width:0;max-width:100%;padding:17px;border-radius:17px}
+ .info-card{min-height:0}
+ .season-card h3,.info-card h3,.step-card h3{font-size:16px;line-height:1.35}
+ .season-card>p,.info-card p,.step-card p{font-size:11px;line-height:1.65}
+ .season-logo{max-width:min(100%,180px);height:auto;object-fit:contain}
+ .season-deadlines,.season-deadlines-list,.season-deadline-row{width:100%;min-width:0}
+ .season-deadline-row{display:flex;flex-direction:column;gap:2px}
+ .admin-tile{display:flex;align-items:center;gap:11px;text-align:left}.admin-tile small{overflow-wrap:anywhere}
+ .recap-list{width:100%;min-width:0;gap:10px}
+ .recap-item{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px;width:100%;min-width:0;padding:11px;border-radius:13px}
+ .recap-identity{min-width:0;max-width:100%;flex-wrap:wrap}.recap-item-details{width:100%;min-width:0}
+ .recap-item-details strong,.recap-item-details span{overflow-wrap:anywhere}
+ .recap-play{grid-column:1/-1;width:100%;justify-content:center;white-space:normal}
+ .archive-seasons{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;width:100%;min-width:0}
+ .archive-season{width:100%;min-width:0;padding:13px;border-radius:15px}
+ .archive-season-header{display:flex;flex-wrap:wrap;gap:10px;min-width:0}.archive-season-total{margin-left:0}
+ .archive-entries,.archive-entry{width:100%;min-width:0}
+ .archive-entry{display:grid;grid-template-columns:minmax(0,1fr);gap:7px;padding:10px}.archive-entry img{max-width:100%}
+ .voting-content,.results-content,.final-media-content{width:100%;min-width:0;max-width:100%}
+ .vote-panel,.results-panel,.final-media-panel{width:100%;min-width:0;max-width:100%;padding:13px}
+ .vote-row{display:grid;grid-template-columns:minmax(0,1fr);gap:7px}.vote-row select{grid-column:auto;width:100%;min-width:0}
+ .vote-participants-grid{grid-template-columns:minmax(0,1fr)}
+ .footer{display:flex;flex-wrap:wrap;align-items:center;gap:12px;width:100%;min-width:0;padding:24px 0 32px}
+ .footer>span{order:3;flex:1 0 100%;width:100%;font-size:10px}
+ .footer-brand{max-width:65%;min-width:0}.footer-brand .brand-logo{width:115px;height:42px}
+ .footer>a:last-child{margin-left:auto;font-size:10px}
+ .secret-artist{position:relative!important;left:auto!important;right:auto!important;top:auto!important;bottom:auto!important;display:inline-flex;width:52px;height:64px;margin:12px 8px 0 0;vertical-align:middle;opacity:.9;transform:none;animation:sv-photo-peek 6s ease-in-out infinite}
+ .egg-photo{width:52px;height:64px;border-width:2px;border-radius:12px}
+ .secret-artist.is-speaking{z-index:30}.secret-artist.is-speaking .egg-photo{width:52px;height:64px}
+ .season-main>.secret-artist{display:flex;align-self:flex-end;margin:10px 0 0}
+ .footer>.secret-artist{flex:0 0 52px;margin:0 0 0 auto}
+ .egg-maneskin,.egg-joker{width:60px;height:58px}
+ .egg-maneskin .egg-photo,.egg-joker .egg-photo{width:60px;height:58px;object-position:center 30%}
+ .egg-bubble{display:none;position:fixed;left:14px;right:14px;top:auto;bottom:calc(86px + env(safe-area-inset-bottom));width:auto;max-width:none;max-height:42dvh;overflow-y:auto;z-index:9999;padding:14px;border:1px solid rgba(255,255,255,.95);border-radius:16px;transform:none;background:rgba(250,252,255,.98);box-shadow:0 18px 45px rgba(20,31,68,.3)}
+ .egg-bubble.is-open{display:block;animation:sv-photo-popup .22s ease-out}
+ .egg-bubble strong{font-size:15px;line-height:1.3}.egg-bubble small{font-size:9px}
+ .egg-bubble>span{font-size:11px;line-height:1.55}.egg-credit{font-size:9px;overflow-wrap:anywhere}
+ .snowman-fab{right:4px;bottom:calc(5px + env(safe-area-inset-bottom));width:78px;height:112px;transform:scale(.62);transform-origin:bottom right;z-index:70}
+ .snowman-label{font-size:7px}.snowman-speech{right:3px;bottom:108px;width:min(245px,calc(100vw - 28px));font-size:10px}
+ .winter-snow-layer{overflow:hidden}.winter-footer{padding-top:32px}
+ .modal,.modal-admin{width:calc(100vw - 24px);max-width:calc(100vw - 24px);max-height:calc(100dvh - 24px);margin:auto;padding:17px;overflow:auto}
+ .modal form,.admin-dialog-content,.account-content{width:100%;min-width:0}
+ .admin-form-grid,.admin-checks{grid-template-columns:minmax(0,1fr)}
+ .admin-form-row{display:flex;flex-direction:column;align-items:stretch}.admin-form-row>*{width:100%;min-width:0}
+ .admin-inline-actions{display:flex;flex-wrap:wrap;gap:8px}.admin-inline-actions .button{flex:1 1 130px;min-width:0}
+ .admin-results-table,.admin-jury-table{display:block;width:100%;max-width:100%;overflow-x:auto}
+ .toast{left:12px;right:12px;bottom:calc(92px + env(safe-area-inset-bottom));width:auto;max-width:none}
+}
+@media(max-width:420px){
+ .app-shell{padding-inline:10px}:root{--sv-mobile-gutter:10px}
+ .topbar{grid-template-columns:minmax(0,1fr) 36px 38px;gap:6px}
+ .brand-logo{width:112px;height:40px}
+ .menu-toggle{width:36px;height:36px;min-width:36px}.theme-toggle{width:38px;height:36px;min-width:38px}
+ .hero.winter-hero{padding:22px 12px 14px;border-radius:19px}
+ .hero h1{font-size:clamp(27px,8vw,33px);letter-spacing:-.55px}
+ .hero-copy>p{font-size:11px}.hero-stats strong{font-size:11px}.hero-stats span{font-size:7px}
+ .hero-art{height:225px;min-height:225px}
+ .stage-card{width:min(190px,67vw);height:190px}.stage-heart{font-size:62px}
+ .winter-tree{transform:scale(.4)}
+ .winter-story{padding-top:30px}
+ .winter-story-heading h2{font-size:25px}
+ .winter-chapter{padding:12px}.chapter-art{height:100px;min-height:100px}
+ .winter-quest{padding:12px}.winter-gift{height:59px}
+ .season-card,.info-card,.step-card,.admin-tile{padding:14px}
+ .section-heading h2{font-size:24px}.snowman-fab{transform:scale(.56)}
+ .secret-artist{width:48px;height:60px;margin-right:6px}
+ .egg-photo{width:48px;height:60px}
+ .egg-maneskin,.egg-joker{width:56px;height:54px}
+ .egg-maneskin .egg-photo,.egg-joker .egg-photo{width:56px;height:54px}
+}
+@media(hover:none) and (max-width:760px){
+ .season-card:hover,.info-card:hover,.step-card:hover,.admin-tile:hover,.recap-item:hover,.archive-seasons>*:hover,.winter-chapter:hover{transform:none;box-shadow:0 15px 38px rgba(73,80,133,.10),inset 0 1px rgba(255,255,255,.78)}
+ .season-card,.info-card,.step-card,.admin-tile,.recap-item,.archive-seasons>*,.winter-chapter{will-change:auto}
+}
