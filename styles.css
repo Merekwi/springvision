@@ -2002,3 +2002,13 @@ html[data-theme="dark"] .egg-credit{color:#d6b1f0}
  .season-card:hover,.info-card:hover,.step-card:hover,.admin-tile:hover,.recap-item:hover,.archive-seasons>*:hover,.winter-chapter:hover{transform:none;box-shadow:0 15px 38px rgba(73,80,133,.10),inset 0 1px rgba(255,255,255,.78)}
  .season-card,.info-card,.step-card,.admin-tile,.recap-item,.archive-seasons>*,.winter-chapter{will-change:auto}
 }
+
+/* Artist dialogue is rendered in a body-level layer, so it must be visible outside its portrait button. */
+.egg-bubble.is-open{
+ display:block;position:fixed;left:auto;right:22px;top:auto;bottom:118px;
+ width:min(320px,calc(100vw - 32px));max-width:calc(100vw - 32px);
+ max-height:48vh;overflow-y:auto;z-index:9999;transform:none;border-radius:16px;
+}
+@media(max-width:760px){
+ .egg-bubble.is-open{left:14px;right:14px;bottom:calc(86px + env(safe-area-inset-bottom));width:auto;max-width:none;max-height:42dvh}
+}
