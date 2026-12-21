@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#bacdb8">
+  <meta name="theme-color" content="#c5c6e5">
   <meta name="description" content="SpringVision — музыкальный конкурс, где страны говорят языком музыки. Слушай, открывай новые песни и поддерживай участников.">
   <title>SpringVision — музыка объединяет</title>\n  <link rel="icon" type="image/svg+xml" href="assets/brand/springvision-mark.svg">
   <script>
@@ -14,12 +14,12 @@
       }
     } catch (_) {}
   </script>
-  <link rel="stylesheet" href="styles.css?v=20261205-ubm-4">
+  <link rel="stylesheet" href="styles.css?v=20261221-winter-luxe">
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
   <script src="config.js?v=20261024-6"></script>
   <script src="api.js?v=20261129-archive-compact-2"></script>
-  <script defer src="app.js?v=20261217-recap-duration-free-50mb"></script>
+  <script defer src="app.js?v=20261221-delight-overhaul"></script>
 </head>
 <body>
   <div class="app-shell">
@@ -36,23 +36,13 @@
 
     <main>
 
-      <a class="ubm-notice" href="ubm.html" aria-label="Открыть отдельную страницу отбора SpringVision на UBM">
-        <span class="ubm-notice-mark" aria-hidden="true">UBM</span>
-        <span class="ubm-notice-copy">
-          <span class="ubm-notice-kicker"><i aria-hidden="true"></i> СПЕЦИАЛЬНОЕ ОБЪЯВЛЕНИЕ</span>
-          <strong>Три песни. Один голос. Твой выбор.</strong>
-          <small>Выбери композицию и следи за промежуточными результатами UBM</small>
-        </span>
-        <span class="ubm-notice-action">Открыть <b aria-hidden="true">↗</b></span>
-      </a>
-
       <section class="hero" id="home">
         <div class="hero-copy">
           <div class="eyebrow"><span class="live-dot"></span> МУЗЫКАЛЬНЫЙ КОНКУРС</div>
           <h1>У каждой страны есть<br><span>свой музыкальный голос.</span></h1>
           <p>Открой новые песни, представь свою страну и поддержи участников на пути к финалу.</p>
           <div class="hero-actions"><a class="button" href="#season">К сезону <span>↗</span></a><a class="text-link" href="#recaps">Смотреть выступления ↓</a></div>
-          <div class="hero-stats"><div><strong id="countryCount">156</strong><span>стран в списке</span></div><div><strong>12 баллов</strong><span>максимальная оценка</span></div><div><strong>30 секунд</strong><span>длина рекапа</span></div></div>
+          <div class="hero-stats"><div><strong id="countryCount">156</strong><span>стран в списке</span></div><div><strong>12 баллов</strong><span>максимальная оценка</span></div><div><strong>50 МБ</strong><span>максимальный размер рекапа</span></div></div>
         </div>
         <div class="hero-art" aria-label="Декоративная сцена музыкального конкурса"><div class="orbit orbit-one"></div><div class="orbit orbit-two"></div><div class="star star-a">✦</div><div class="star star-b">✧</div><div class="stage-card"><div class="stage-label">SPRINGVISION</div><div class="stage-heart">♡</div><div class="stage-wave"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="stage-caption">ONE WORLD. MANY SONGS.</div></div><div class="floating-chip chip-top">♪ <span>Новые песни</span></div><div class="floating-chip chip-bottom">✦ <span>Поддержи участников</span></div></div>
       </section>
@@ -89,12 +79,12 @@
 
       <section class="section rules-section" id="rules">
         <div class="section-heading"><div><div class="eyebrow">КАК ЭТО РАБОТАЕТ</div><h2>Как участвовать</h2></div></div>
-        <div class="steps-grid"><article class="step-card"><span>01</span><h3>Подай заявку</h3><p>Выбери свободную страну, добавь песню, ссылку и 30-секундный рекап.</p></article><article class="step-card"><span>02</span><h3>Дождись решения</h3><p>После проверки заявка появится в списке участников. Решение будет в личном кабинете.</p></article><article class="step-card"><span>03</span><h3>Участвуй в сезоне</h3><p>После одобрения сможешь оценивать выступления других стран.</p></article><article class="step-card"><span>04</span><h3>Узнай результаты</h3><p>Слушай выступления, голосуй и следи за итоговой таблицей.</p></article></div>
+        <div class="steps-grid"><article class="step-card"><span>01</span><h3>Подай заявку</h3><p>Выбери свободную страну, добавь песню, ссылку и видеорекап до 50 МБ без ограничения длительности.</p></article><article class="step-card"><span>02</span><h3>Дождись решения</h3><p>После проверки заявка появится в списке участников. Решение будет в личном кабинете.</p></article><article class="step-card"><span>03</span><h3>Участвуй в сезоне</h3><p>После одобрения сможешь оценивать выступления других стран.</p></article><article class="step-card"><span>04</span><h3>Узнай результаты</h3><p>Слушай выступления, голосуй и следи за итоговой таблицей.</p></article></div>
       </section>
 
       <section class="section admin-section" id="admin" hidden>
         <div class="section-heading"><div><div class="eyebrow">ТОЛЬКО ДЛЯ ОРГАНИЗАТОРОВ</div><h2>Центр управления</h2><p class="section-subtitle">Сезоны, заявки, голосование и публикация результатов.</p></div></div>
-        <div class="admin-grid"><button class="admin-tile" data-admin="ubm"><span>✦</span><strong>Отбор UBM</strong><small>Три песни, запуск голосования и результаты UBM</small></button><button class="admin-tile" data-admin="applications"><span>▤</span><strong>Заявки</strong><small>Одобрение и комментарии</small></button><button class="admin-tile" data-admin="voting-status"><span>✓</span><strong>Статус голосования</strong><small>Какие страны уже проголосовали</small></button><button class="admin-tile" data-admin="results"><span>★</span><strong>Результаты</strong><small>Промежуточные итоги и баллы стран</small></button><button class="admin-tile" data-admin="seasons"><span>✦</span><strong>Сезоны</strong><small>Даты и настройки конкурса</small></button><button class="admin-tile" data-admin="roles"><span>♙</span><strong>Права доступа</strong><small>Администраторы и жюри</small></button><button class="admin-tile" data-admin="notifications"><span>↗</span><strong>Уведомления</strong><small>Всем, участникам или жюри</small></button><button class="admin-tile" data-admin="archive"><span>▣</span><strong>Архив и история</strong><small>Сохранение сезонов и выгрузка данных</small></button></div>
+        <div class="admin-grid"><button class="admin-tile" data-admin="applications"><span>▤</span><strong>Заявки</strong><small>Одобрение и комментарии</small></button><button class="admin-tile" data-admin="voting-status"><span>✓</span><strong>Статус голосования</strong><small>Какие страны уже проголосовали</small></button><button class="admin-tile" data-admin="results"><span>★</span><strong>Результаты</strong><small>Промежуточные итоги и баллы стран</small></button><button class="admin-tile" data-admin="seasons"><span>✦</span><strong>Сезоны</strong><small>Даты и настройки конкурса</small></button><button class="admin-tile" data-admin="roles"><span>♙</span><strong>Права доступа</strong><small>Администраторы и жюри</small></button><button class="admin-tile" data-admin="notifications"><span>↗</span><strong>Уведомления</strong><small>Всем, участникам или жюри</small></button><button class="admin-tile" data-admin="archive"><span>▣</span><strong>Архив и история</strong><small>Сохранение сезонов и выгрузка данных</small></button></div>
       </section>
     </main>
 
@@ -115,7 +105,7 @@
   </div>
   <select id="countrySelect" required class="country-native-select" aria-label="Страна"><option value="">Выбери страну</option></select>
   <small id="countryReservationHint" class="country-reservation-hint" hidden></small>
-</label><label>Исполнитель<input id="artistInput" required maxlength="120" placeholder="Имя исполнителя"></label><label>Название песни<input id="songInput" required maxlength="160" placeholder="Название песни"><small>Каждая песня может быть заявлена только одной страной.</small></label><label>Ссылка на выступление или клип<input id="youtubeInput" type="url" required placeholder="https://www.youtube.com/…"></label><label>Фото исполнителя (обязательно)<input id="performerPhotoInput" type="file" accept="image/png,image/jpeg,image/webp" required><small>Фото появится в карточке страны. JPG, PNG или WebP, до 10 МБ.</small></label><label>30-секундный рекап-файл<input id="videoInput" type="file" accept="video/mp4,video/webm,video/quicktime" required><small>MP4, WebM или MOV, до 50 МБ.</small></label><div class="form-actions"><button type="button" class="button button-ghost" data-close="applicationDialog">Отмена</button><button class="button" type="submit">Отправить заявку →</button></div><div class="form-message" id="applicationMessage" role="status"></div></form></dialog>
+</label><label>Исполнитель<input id="artistInput" required maxlength="120" placeholder="Имя исполнителя"></label><label>Название песни<input id="songInput" required maxlength="160" placeholder="Название песни"><small>Каждая песня может быть заявлена только одной страной.</small></label><label>Ссылка на выступление или клип<input id="youtubeInput" type="url" required placeholder="https://www.youtube.com/…"></label><label>Фото исполнителя (обязательно)<input id="performerPhotoInput" type="file" accept="image/png,image/jpeg,image/webp" required><small>Фото появится в карточке страны. JPG, PNG или WebP, до 10 МБ.</small></label><label>Видеорекап<input id="videoInput" type="file" accept="video/mp4,video/webm,video/quicktime" required><small>MP4, WebM или MOV, до 50 МБ. Ограничения по длительности нет.</small></label><div class="form-actions"><button type="button" class="button button-ghost" data-close="applicationDialog">Отмена</button><button class="button" type="submit">Отправить заявку →</button></div><div class="form-message" id="applicationMessage" role="status"></div></form></dialog>
   <dialog id="accountDialog" class="modal modal-narrow"><div class="modal-heading"><div><div class="eyebrow">SPRINGVISION</div><h2>Мой аккаунт</h2></div><button class="icon-button" type="button" data-close="accountDialog" aria-label="Закрыть">×</button></div><div id="accountContent" class="account-content"><p>Открываем профиль…</p></div><button class="button button-full" data-close="accountDialog">Закрыть</button></dialog>
   <dialog id="adminDialog" class="modal modal-admin"><div class="modal-heading"><div><div class="eyebrow">ЦЕНТР УПРАВЛЕНИЯ</div><h2 id="adminDialogTitle">Раздел</h2></div><button class="icon-button" type="button" data-close="adminDialog" aria-label="Закрыть">×</button></div><div id="adminDialogContent" class="admin-dialog-content"></div></dialog>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
