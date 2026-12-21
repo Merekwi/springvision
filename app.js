@@ -1884,7 +1884,7 @@
 
   const initVisualExperience = () => {
     const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || false;
-    const cardSelector = '.hero-copy,.hero-art,.hero-stats > div,.winter-story-heading,.winter-chapter,.chapter-art,.winter-gift,.season-card,.info-card,.step-card,.admin-tile,.recap-item,.archive-seasons > *, .final-media-panel,.voting-content > *, .results-content > *, .section-heading';
+    const cardSelector = '.hero-copy,.hero-stats > div,.winter-story-heading,.winter-chapter,.winter-gift,.season-card,.info-card,.step-card,.admin-tile,.recap-item,.archive-seasons > *, .final-media-panel,.voting-content > *, .results-content > *, .section-heading';
     let revealObserver = null;
     if ('IntersectionObserver' in window && !reducedMotion) {
       revealObserver = new IntersectionObserver(entries => {
@@ -2060,7 +2060,6 @@
       photo.alt = item.name;
       photo.loading = 'lazy';
       photo.decoding = 'async';
-      photo.referrerPolicy = 'no-referrer';
       photo.addEventListener('error', () => egg.classList.add('photo-unavailable'), { once: true });
       const bubble = document.createElement('span');
       bubble.className = 'egg-bubble';
