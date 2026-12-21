@@ -1884,7 +1884,7 @@
 
   const initVisualExperience = () => {
     const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || false;
-    const cardSelector = '.season-card,.info-card,.step-card,.admin-tile,.recap-item,.archive-seasons > *, .final-media-panel,.voting-content > *, .results-content > *';
+    const cardSelector = '.hero-copy,.hero-art,.hero-stats > div,.winter-story-heading,.winter-chapter,.chapter-art,.winter-gift,.season-card,.info-card,.step-card,.admin-tile,.recap-item,.archive-seasons > *, .final-media-panel,.voting-content > *, .results-content > *, .section-heading';
     let revealObserver = null;
     if ('IntersectionObserver' in window && !reducedMotion) {
       revealObserver = new IntersectionObserver(entries => {
@@ -1911,12 +1911,16 @@
         const rect = node.getBoundingClientRect();
         const px = (event.clientX - rect.left) / Math.max(1, rect.width);
         const py = (event.clientY - rect.top) / Math.max(1, rect.height);
-        node.style.setProperty('--sv-tilt-x', ((px - 0.5) * 7).toFixed(2) + 'deg');
-        node.style.setProperty('--sv-tilt-y', ((0.5 - py) * 7).toFixed(2) + 'deg');
+        node.style.setProperty('--sv-tilt-x', ((px - 0.5) * 11).toFixed(2) + 'deg');
+        node.style.setProperty('--sv-tilt-y', ((0.5 - py) * 11).toFixed(2) + 'deg');
+        node.style.setProperty('--sv-glow-x', (px * 100).toFixed(1) + '%');
+        node.style.setProperty('--sv-glow-y', (py * 100).toFixed(1) + '%');
       });
       node.addEventListener('pointerleave', () => {
         node.style.removeProperty('--sv-tilt-x');
         node.style.removeProperty('--sv-tilt-y');
+        node.style.removeProperty('--sv-glow-x');
+        node.style.removeProperty('--sv-glow-y');
       });
     };
     const enhanceTree = root => {
@@ -1940,10 +1944,10 @@
       snow.className = 'winter-snow-layer';
       snow.setAttribute('aria-hidden', 'true');
       const flakes = document.createDocumentFragment();
-      for (let i = 0; i < (window.innerWidth < 600 ? 15 : 25); i++) {
+      for (let i = 0; i < (window.innerWidth < 600 ? 34 : 62); i++) {
         const flake = document.createElement('span');
         flake.className = 'winter-snowflake';
-        flake.textContent = i % 4 === 0 ? '✦' : '•';
+        flake.textContent = ['✦','❄','·','✧'][i % 4];
         flake.style.left = (Math.random() * 100).toFixed(2) + '%';
         flake.style.setProperty('--snow-size', (3 + Math.random() * 7).toFixed(1) + 'px');
         flake.style.setProperty('--snow-duration', (11 + Math.random() * 16).toFixed(1) + 's');
@@ -1992,14 +1996,54 @@
     }
 
     const eggs = [
-      { host: '.hero-art', cls: 'egg-kari', name: 'Käärijä', meta: 'Евровидение · Финляндия', speech: 'Слишком тихо. Где здесь кнопка максимального хаоса?', outfit: 'lime', hair: 'dark' },
-      { host: '.season-section', cls: 'egg-loreen', name: 'Loreen', meta: 'Евровидение · Швеция', speech: 'Я проверила сцену. Свет, атмосфера и немного магии уже на месте.', outfit: 'silver', hair: 'dark' },
-      { host: '.recaps-section', cls: 'egg-nemo', name: 'Nemo', meta: 'Евровидение · Швейцария', speech: 'Баланс найден: музыка, немного блёсток и ни одной скучной карточки.', outfit: 'pink', hair: 'rose' },
-      { host: '.archive-section', cls: 'egg-baby', name: 'Baby Lasagna', meta: 'Евровидение · Хорватия', speech: 'Мяу. Я проверяю архив на наличие котов и спрятанных сюрпризов.', outfit: 'white', hair: 'dark' },
-      { host: '.rules-section', cls: 'egg-maneskin', name: 'Måneskin', meta: 'SpringVision · сезон 2', speech: 'Слишком прилично. Добавьте карточкам немного рок-н-ролла.', outfit: 'rock', hair: 'dark' },
-      { host: '.footer', cls: 'egg-jj', name: 'JJ', meta: 'SpringVision · сезон 2', speech: 'Я бы спел это высоко, но у вас уже есть кнопка «Наверх».', outfit: 'blue', hair: 'blond' },
-      { host: '.season-main', cls: 'egg-vab', name: 'VÆB', meta: 'SpringVision · сезон 2', speech: 'Мы нашли пасхалку. Теперь сделаем вид, что так и планировали.', outfit: 'violet', hair: 'dark' },
-      { host: '.recaps-section', cls: 'egg-joker', name: 'Joker Out', meta: 'SpringVision · сезон 2', speech: 'Мы спрятались среди рекапов. Тут никто не ждёт рок-группу.', outfit: 'green', hair: 'brown' }
+      {
+        host: '.hero-art', cls: 'egg-kari', name: 'Käärijä', meta: 'Евровидение · Финляндия · 2023',
+        photo: 'https://storage.googleapis.com/eurovision-com.appspot.com/renditions/public/cms/20230503-corinne-cumming-ebu-2834jpg/2023.05.03%20Corinne%20Cumming%20-%20EBU-2834-fill_size%3D800x1200-format%3Dwebp-fill_size%3D800x1200-format%3Dwebp.webp',
+        credit: 'Фото: Corinne Cumming / EBU', source: 'https://www.eurovision.com/stories/finlands-ballroom-party-k%C3%A4%C3%A4rij%C3%A4-is-cha-cha-cha-ing-in-liverpool/',
+        speech: 'Кто оставил зелёный чемодан у сцены? Я приехал за танцами, а не за тихим вечером.'
+      },
+      {
+        host: '.season-section', cls: 'egg-loreen', name: 'Loreen', meta: 'Евровидение · Швеция · 2023',
+        photo: 'https://media.eurovision.com/renditions/public/core_data/2023_mtszxrc0503-corinne-cumming-ebu-2602jpg/2023_mTsZxrC.05.03%20Corinne%20Cumming%20-%20EBU-2602-fill_size%3D2560x1600.jpg',
+        credit: 'Фото: Corinne Cumming / EBU', source: 'https://www.eurovision.com/eurovision-song-contest/liverpool-2023/participants/loreen/',
+        speech: 'Я проверила свет на сцене. Оставьте немного места для магии.'
+      },
+      {
+        host: '.recaps-section', cls: 'egg-nemo', name: 'Nemo', meta: 'Евровидение · Швейцария · 2024',
+        photo: 'https://eurovision.tv/sites/default/files/styles/banner/public/media/image/2024-02/Nemo_Cover_and_Press_1743-Edit.jpg?itok=VWZz6S1_',
+        credit: 'Фото: Eurovision / press portrait', source: 'https://eurovision.tv/participant/nemo-2024',
+        speech: 'Я ищу идеальную ноту между снежинкой и диско-шаром. Кажется, нашёл.'
+      },
+      {
+        host: '.archive-section', cls: 'egg-baby', name: 'Baby Lasagna', meta: 'Евровидение · Хорватия · 2024',
+        photo: 'https://storage.googleapis.com/eurovision-com.appspot.com/renditions/public/cms/01-0524-corinne-cumming-ebu-7966jpg/01-05.24%20Corinne%20Cumming%20-%20EBU%207966-fill_size%3D2560x1600-focal_point%3D3342x1125-focal_size%3D1183x1698-fill_size%3D2560x1600-focal_point%3D3342x1125-focal_size%3D1183x1698.jpg',
+        credit: 'Фото: Corinne Cumming / EBU', source: 'https://www.eurovision.com/eurovision-song-contest/malmo-2024/participants/baby-lasagna/',
+        speech: 'Проверяю, не спрятался ли где-нибудь кот. Новый год без кота — не тот Новый год.'
+      },
+      {
+        host: '.rules-section', cls: 'egg-maneskin', name: 'Måneskin', meta: 'Евровидение · Италия · 2021 · SpringVision 02',
+        photo: 'https://static.infomusic.ro/media/2023/01/maneskin-2023-pressphoto-sony-setup04-limbo629.jpg',
+        credit: 'Фото: Sony Music / InfoMusic', source: 'https://www.infomusic.ro/2023/09/maneskin-a-cantat-live-o-piesa-noua-the-driver/',
+        speech: 'Слишком тихо для репетиции. Добавьте гитар, усилителей и немного рок-н-ролла.'
+      },
+      {
+        host: '.footer', cls: 'egg-jj', name: 'JJ', meta: 'Евровидение · Австрия · 2025',
+        photo: 'https://eurovision.tv/sites/default/files/styles/og_image/public/media/image/2025-05/250508_Corinne-Cumming_EBU_00932.jpg?h=25371bde&itok=J__0ve1K',
+        credit: 'Фото: Corinne Cumming / EBU', source: 'https://eurovision.tv/participant/jj-2025',
+        speech: 'Я бы взял самую высокую ноту, но снеговик уже занял микрофон.'
+      },
+      {
+        host: '.season-main', cls: 'egg-vab', name: 'VÆB', meta: 'Евровидение · Исландия · 2025',
+        photo: 'https://eurovision.tv/sites/default/files/media/image/2025-03/Portrait-6618.jpg',
+        credit: 'Фото: Corinne Cumming / EBU', source: 'https://www.eurovision.com/eurovision-song-contest/basel-2025/participants/vb/',
+        speech: 'Мы нашли тайный вход за ёлкой. Там ещё больше блёсток.'
+      },
+      {
+        host: '.recaps-section', cls: 'egg-joker', name: 'Joker Out', meta: 'SpringVision · сезон 2 · Словения',
+        photo: 'https://www.metropolitan.si/media/cache/upload/Photo/2023/12/20/joker-out-photo-by-ursa-premik_biggalleryimage.jpg',
+        credit: 'Фото: Urša Premik / Metropolitan', source: 'https://www.metropolitan.si/scena/glasba/umag-sea-star-maj-festival/',
+        speech: 'Мы спрятались рядом с рекапами. Тут можно устроить маленький концерт?'
+      }
     ];
     eggs.forEach(item => {
       const host = document.querySelector(item.host);
@@ -2007,13 +2051,17 @@
       if (getComputedStyle(host).position === 'static') host.style.position = 'relative';
       const egg = document.createElement('button');
       egg.type = 'button';
-      egg.className = 'secret-artist ' + item.cls + ' outfit-' + item.outfit + ' hair-' + item.hair;
-      egg.setAttribute('aria-label', 'Секретная мини-фигурка. Нажми, чтобы узнать, кто это.');
-      egg.title = 'Кажется, здесь кто-то спрятался…';
-      const avatar = document.createElement('span');
-      avatar.className = 'egg-avatar';
-      avatar.setAttribute('aria-hidden', 'true');
-      avatar.innerHTML = '<i class="egg-hair"></i><i class="egg-face"><b></b><b></b><em></em></i><i class="egg-body"></i><i class="egg-mic">♪</i>';
+      egg.className = 'secret-artist ' + item.cls;
+      egg.setAttribute('aria-label', 'Секретное фото: ' + item.name + '. Нажми, чтобы открыть реплику.');
+      egg.title = 'Кто-то спрятался в этой главе…';
+      const photo = document.createElement('img');
+      photo.className = 'egg-photo';
+      photo.src = item.photo;
+      photo.alt = item.name;
+      photo.loading = 'lazy';
+      photo.decoding = 'async';
+      photo.referrerPolicy = 'no-referrer';
+      photo.addEventListener('error', () => egg.classList.add('photo-unavailable'), { once: true });
       const bubble = document.createElement('span');
       bubble.className = 'egg-bubble';
       bubble.setAttribute('aria-live', 'polite');
@@ -2023,8 +2071,14 @@
       meta.textContent = item.meta;
       const quote = document.createElement('span');
       quote.textContent = '«' + item.speech + '»';
-      bubble.append(name, meta, quote);
-      egg.append(avatar, bubble);
+      const credit = document.createElement('a');
+      credit.className = 'egg-credit';
+      credit.href = item.source;
+      credit.target = '_blank';
+      credit.rel = 'noopener noreferrer';
+      credit.textContent = item.credit + ' ↗';
+      bubble.append(name, meta, quote, credit);
+      egg.append(photo, bubble);
       egg.addEventListener('click', event => {
         event.stopPropagation();
         document.querySelectorAll('.secret-artist.is-speaking').forEach(other => {
@@ -2034,6 +2088,72 @@
       });
       host.append(egg);
     });
+
+    const collectibles = new Set();
+    const status = document.querySelector('#winterQuestProgress');
+    const gifts = [...document.querySelectorAll('.winter-gift[data-sv-collect]')];
+    const snowmanSpeech = document.querySelector('.snowman-speech');
+    const showSpeech = message => {
+      if (!snowmanSpeech) return;
+      snowmanSpeech.textContent = message;
+      snowmanSpeech.hidden = false;
+    };
+    const celebrate = () => {
+      document.body.classList.add('winter-quest-complete');
+      showSpeech('Ты собрал подарок, колокольчик и звезду! Тайная глава открыта. С праздником, хранитель SpringVision!');
+      if (reducedMotion) return;
+      const burst = document.createDocumentFragment();
+      for (let i = 0; i < 34; i++) {
+        const bit = document.createElement('i');
+        bit.className = 'winter-confetti';
+        bit.style.left = (40 + Math.random() * 20).toFixed(1) + 'vw';
+        bit.style.setProperty('--confetti-x', ((Math.random() - .5) * 380).toFixed(0) + 'px');
+        bit.style.setProperty('--confetti-y', (160 + Math.random() * 360).toFixed(0) + 'px');
+        bit.style.setProperty('--confetti-delay', (Math.random() * .45).toFixed(2) + 's');
+        bit.textContent = ['✦','✧','❄','★'][i % 4];
+        burst.append(bit);
+        window.setTimeout(() => bit.remove(), 2600);
+      }
+      document.body.append(burst);
+    };
+    gifts.forEach(gift => gift.addEventListener('click', () => {
+      const token = gift.dataset.svCollect;
+      if (collectibles.has(token)) {
+        gift.classList.add('is-bounced');
+        window.setTimeout(() => gift.classList.remove('is-bounced'), 550);
+        return;
+      }
+      collectibles.add(token);
+      gift.classList.add('is-found');
+      gift.setAttribute('aria-pressed', 'true');
+      if (status) status.textContent = 'Найдено: ' + collectibles.size + ' из 3';
+      if (collectibles.size === 3) celebrate();
+      else showSpeech('Нашли ' + collectibles.size + ' из 3 знаков. Осталось совсем немного. Ищи ещё один праздничный предмет!');
+    }));
+
+    let scrollFrame = 0;
+    const updateScrollEffects = () => {
+      scrollFrame = 0;
+      const scrollable = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+      const progress = Math.min(1, window.scrollY / scrollable);
+      document.documentElement.style.setProperty('--sv-scroll-progress', progress.toFixed(4));
+      const heroArt = document.querySelector('.hero-art');
+      if (heroArt && !reducedMotion && window.scrollY < window.innerHeight * 1.4) {
+        heroArt.style.setProperty('--sv-parallax-y', Math.min(72, window.scrollY * .13).toFixed(1) + 'px');
+      }
+    };
+    window.addEventListener('scroll', () => {
+      if (!scrollFrame) scrollFrame = window.requestAnimationFrame(updateScrollEffects);
+    }, { passive: true });
+    updateScrollEffects();
+
+    if (!reducedMotion) {
+      window.addEventListener('pointermove', event => {
+        if (event.pointerType === 'touch') return;
+        document.documentElement.style.setProperty('--sv-pointer-x', event.clientX + 'px');
+        document.documentElement.style.setProperty('--sv-pointer-y', event.clientY + 'px');
+      }, { passive: true });
+    }
   };
   initVisualExperience();
 
