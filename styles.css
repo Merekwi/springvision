@@ -1662,6 +1662,12 @@ body:before{
 .winter-gift.is-found small:after{content:" ✓";color:#f8dc9c}
 .winter-gift.is-bounced{animation:sv-found-pop .5s ease}
 .winter-quest-complete .winter-quest{border-color:rgba(249,222,155,.75);box-shadow:0 0 42px rgba(249,222,155,.12),inset 0 1px rgba(255,255,255,.28)}
+.winter-secret-ending{grid-column:1/-1;width:100%;margin-top:5px;padding:17px 19px;border:1px solid rgba(246,215,147,.42);border-radius:17px;background:linear-gradient(110deg,rgba(247,216,148,.14),rgba(172,154,223,.12),rgba(126,199,184,.1));box-shadow:0 12px 30px rgba(0,0,0,.14),inset 0 1px rgba(255,255,255,.2);animation:sv-ending-reveal .8s cubic-bezier(.15,.8,.25,1) both}
+.winter-secret-ending[hidden]{display:none}
+.winter-secret-ending>span,.winter-secret-ending>strong,.winter-secret-ending>p{display:block}
+.winter-secret-ending>span{font-size:8px;font-weight:900;letter-spacing:1.6px;color:#f5d894}
+.winter-secret-ending>strong{margin:5px 0;color:#fff4d8;font:19px 'Russo One',sans-serif;text-shadow:0 2px 0 #84749e,0 6px 12px rgba(0,0,0,.3)}
+.winter-secret-ending>p{margin:0;color:rgba(231,239,255,.78);font-size:10px;line-height:1.75}
 .winter-snow-layer{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:18;contain:strict}
 .winter-snowflake{position:absolute;top:-18px;color:rgba(255,255,255,.9);font-size:var(--snow-size);line-height:1;text-shadow:0 1px 7px rgba(120,147,193,.4);animation:sv-snowfall var(--snow-duration) linear var(--snow-delay) infinite;will-change:transform}
 .snowman-fab{filter:drop-shadow(0 13px 18px rgba(58,72,115,.3));width:82px;height:118px}
@@ -1678,7 +1684,7 @@ body:before{
  transition:opacity .3s,transform .35s,filter .35s;
  animation:sv-photo-peek 6s ease-in-out infinite;
 }
-.secret-artist:hover,.secret-artist:focus-visible,.secret-artist.is-speaking{opacity:1;transform:translateY(-7px) rotate(0) scale(1.12);filter:drop-shadow(0 14px 18px rgba(38,42,82,.36))}
+.secret-artist:hover,.secret-artist:focus-visible,.secret-artist.is-speaking{opacity:1;transform:translateY(-7px) rotate(0) scale(1.12);filter:drop-shadow(0 14px 18px rgba(38,42,82,.36));animation-play-state:paused}
 .egg-photo{
  display:block;width:68px;height:82px;object-fit:cover;object-position:center 28%;
  border:3px solid rgba(255,255,255,.95);border-radius:18px;
@@ -1697,6 +1703,8 @@ body:before{
 .egg-jj{left:46%;top:-23px;animation-delay:-2.7s}
 .egg-vab{right:18%;top:112px;animation-delay:-.8s}
 .egg-joker{left:3%;bottom:7%;animation-delay:-3.6s}
+.egg-loreen .egg-bubble,.egg-nemo .egg-bubble,.egg-maneskin .egg-bubble,.egg-vab .egg-bubble{left:auto;right:calc(100% + 12px);border-radius:15px 15px 4px 15px}
+.egg-jj .egg-bubble{left:50%;right:auto;top:auto;bottom:calc(100% + 10px);transform:translateX(-50%) translateZ(30px);border-radius:15px}
 .egg-bubble{
  display:none;position:absolute;left:calc(100% + 12px);top:-10px;z-index:90;width:238px;padding:13px 15px;
  border:1px solid rgba(255,255,255,.9);border-radius:15px 15px 15px 4px;
@@ -1772,6 +1780,7 @@ html[data-theme="dark"] .egg-credit{color:#d6b1f0}
 @keyframes sv-quest-idle{0%,100%{transform:translateY(0) rotate(0)}50%{transform:translateY(-5px) rotate(2deg)}}
 @keyframes sv-found-pop{0%{transform:scale(.75) rotate(-10deg)}55%{transform:scale(1.2) rotate(6deg)}100%{transform:scale(1) rotate(0)}}
 @keyframes sv-photo-peek{0%,100%{transform:translateY(0) rotate(-3deg)}50%{transform:translateY(-8px) rotate(3deg)}}
+@keyframes sv-ending-reveal{from{opacity:0;transform:translateY(16px) scale(.96);filter:blur(7px)}to{opacity:1;transform:translateY(0) scale(1);filter:none}}
 @keyframes sv-photo-popup{from{opacity:0;transform:translateZ(30px) translateX(-8px) scale(.94)}to{opacity:1;transform:translateZ(30px) translateX(0) scale(1)}}
 @keyframes sv-confetti{0%{opacity:1;transform:translate3d(0,0,0) rotate(0) scale(.65)}100%{opacity:0;transform:translate3d(var(--confetti-x),var(--confetti-y),0) rotate(620deg) scale(1.45)}}
 @keyframes sv-lights{0%,100%{filter:brightness(.8);letter-spacing:6px}50%{filter:brightness(1.5);letter-spacing:9px}}
@@ -1808,7 +1817,7 @@ html[data-theme="dark"] .egg-credit{color:#d6b1f0}
  .section-heading h2{font-size:26px}
  .snowman-fab{right:6px;bottom:7px;transform:scale(.86);transform-origin:bottom right}
  .secret-artist{transform:scale(.8);transform-origin:top left}
- .egg-bubble{width:min(205px,68vw);left:calc(100% + 6px);top:-15px}
+ .egg-bubble{position:fixed;left:50vw;right:auto;top:auto;bottom:125px;width:min(224px,82vw);transform:translateX(-50%);border-radius:16px;z-index:90}
  .egg-kari{left:0;bottom:0}.egg-loreen{right:0;top:100px}
  .egg-nemo{right:0;top:110px}.egg-baby{left:0;top:110px}
  .egg-maneskin{right:1%;top:105px}.egg-jj{left:42%;top:-15px}
@@ -1828,7 +1837,7 @@ html[data-theme="dark"] .egg-credit{color:#d6b1f0}
  .winter-story{padding-inline:15px}
  .winter-story-heading h2{font-size:27px}
  .quest-copy strong{font-size:15px}
- .egg-bubble{width:178px;padding:10px}
+ .egg-bubble{width:min(210px,82vw);padding:10px;left:50vw;right:auto;top:auto;bottom:118px;transform:translateX(-50%)}
  .secret-artist.is-speaking .egg-photo{width:75px;height:92px}
 }
 @media(prefers-reduced-motion:reduce){
