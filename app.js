@@ -1,21 +1,6 @@
 (() => {
   'use strict';
   const telegramApp = window.Telegram?.WebApp;
-  const launchParams = new URLSearchParams(window.location.search);
-  const launchHash = new URLSearchParams(window.location.hash.replace(/^#/, ''));
-  const miniAppStartParam =
-    telegramApp?.initDataUnsafe?.start_param ||
-    launchParams.get('tgWebAppStartParam') ||
-    launchHash.get('tgWebAppStartParam') ||
-    '';
-  if (miniAppStartParam === 'ubm') {
-    const target = new URL('ubm.html', window.location.href);
-    target.search = window.location.search;
-    target.hash = window.location.hash;
-    window.location.replace(target.href);
-    return;
-  }
-
   const $ = (selector, root = document) => root.querySelector(selector);
   const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
   const themeToggle = $('#themeToggle');
@@ -246,172 +231,6 @@
     openDialog('adminDialog');
   };
   const adminError = (error) => toast(error instanceof Error ? error.message : 'Не получилось. Попробуй ещё раз.');
-  const renderUbmEntries = (entries = []) => {
-    const root = $('#ubmEntries');
-    if (!root) return;
-    const bySlot = new Map((Array.isArray(entries) ? entries : []).map(entry => [Number(entry.slot), entry]));
-    const count = bySlot.size;
-    const countLabel = $('#ubmEntriesCount');
-    const progress = $('#ubmEntriesProgress');
-    if (countLabel) countLabel.textContent = count + ' из 5 опубликовано';
-    if (progress) progress.style.width = Math.min(100, count / 5 * 100) + '%';
-    root.replaceChildren();
-
-    for (let slot = 1; slot <= 5; slot++) {
-      const entry = bySlot.get(slot);
-      const card = document.createElement('article');
-      card.className = 'ubm-entry-card' + (entry ? ' is-filled' : ' is-empty');
-      const number = document.createElement('span');
-      number.className = 'ubm-entry-number';
-      number.textContent = 'ЗАЯВКА ' + String(slot).padStart(2, '0');
-      card.append(number);
-
-      if (!entry) {
-        const title = document.createElement('strong');
-        title.textContent = 'Заявка готовится';
-        const note = document.createElement('small');
-        note.textContent = 'Делегация добавит её сюда';
-        card.append(title, note);
-      } else {
-        const artist = document.createElement('strong');
-        artist.className = 'ubm-entry-artist';
-        artist.textContent = entry.artist || 'Исполнитель';
-        const song = document.createElement('span');
-        song.className = 'ubm-entry-song';
-        song.textContent = entry.song_title || 'Название песни';
-        card.append(artist, song);
-        try {
-          const url = new URL(entry.performance_url);
-          if (url.protocol === 'https:') {
-            const link = document.createElement('a');
-            link.className = 'ubm-entry-link';
-            link.href = url.href;
-            link.target = '_blank';
-            link.rel = 'noopener noreferrer';
-            link.textContent = 'Слушать заявку ↗';
-            card.append(link);
-          }
-        } catch (_) {}
-      }
-      root.append(card);
-    }
-  };
-
-  const loadUbmEntries = async () => {
-    if (!$('#ubmEntries')) return;
-    if (!window.SpringVisionAPI?.configured()) {
-      renderUbmEntries([]);
-      return;
-    }
-    try {
-      const result = await window.SpringVisionAPI.request('public_ubm_entries');
-      renderUbmEntries(result.entries || []);
-    } catch (error) {
-      renderUbmEntries([]);
-      const count = $('#ubmEntriesCount');
-      if (count) count.textContent = 'Не удалось загрузить список';
-      console.warn('Could not load UBM delegation entries:', error);
-    }
-  };
-
-  const renderAdminUbmEntries = (entries = []) => {
-    const root = $('#ubmAdminEntries');
-    if (!root) return;
-    const bySlot = new Map((Array.isArray(entries) ? entries : []).map(entry => [Number(entry.slot), entry]));
-    root.replaceChildren();
-
-    for (let slot = 1; slot <= 5; slot++) {
-      const entry = bySlot.get(slot) || {};
-      const card = document.createElement('article');
-      card.className = 'ubm-admin-entry';
-
-      const header = document.createElement('div');
-      header.className = 'ubm-admin-entry-head';
-      const title = document.createElement('strong');
-      title.textContent = 'Заявка ' + String(slot).padStart(2, '0');
-      const state = document.createElement('span');
-      state.className = entry.id ? 'is-published' : 'is-empty';
-      state.textContent = entry.id ? 'Опубликована' : 'Пустой слот';
-      header.append(title, state);
-
-      const makeField = (caption, type, maxLength, placeholder, initialValue) => {
-        const label = document.createElement('label');
-        label.textContent = caption;
-        const input = document.createElement('input');
-        input.type = type;
-        input.maxLength = maxLength;
-        input.placeholder = placeholder;
-        input.value = initialValue || '';
-        label.append(input);
-        return { label, input };
-      };
-      const artistField = makeField('Исполнитель', 'text', 120, 'Имя исполнителя', entry.artist);
-      const songField = makeField('Название песни', 'text', 160, 'Название композиции', entry.song_title);
-      const linkField = makeField('Ссылка на песню', 'url', 2048, 'https://…', entry.performance_url);
-      const message = document.createElement('p');
-      message.className = 'ubm-admin-entry-message';
-      message.setAttribute('role', 'status');
-
-      const actions = document.createElement('div');
-      actions.className = 'ubm-admin-entry-actions';
-      const save = document.createElement('button');
-      save.type = 'button';
-      save.className = 'button button-small';
-      save.textContent = entry.id ? 'Сохранить изменения' : 'Добавить заявку';
-      const remove = document.createElement('button');
-      remove.type = 'button';
-      remove.className = 'button button-ghost button-small';
-      remove.textContent = 'Удалить';
-      remove.disabled = !entry.id;
-      actions.append(save, remove);
-
-      save.addEventListener('click', async () => {
-        const artist = artistField.input.value.trim();
-        const songTitle = songField.input.value.trim();
-        const performanceUrl = linkField.input.value.trim();
-        if (!artist || !songTitle || !performanceUrl) {
-          message.textContent = 'Заполни исполнителя, название песни и ссылку.';
-          return;
-        }
-        save.disabled = true;
-        message.textContent = 'Сохраняем заявку…';
-        try {
-          await window.SpringVisionAPI.request('admin_save_ubm_entry', {
-            slot, artist, songTitle, performanceUrl
-          });
-          await Promise.all([loadAdminUbmEntries(), loadUbmEntries()]);
-          toast('Заявка ' + slot + ' сохранена');
-        } catch (error) {
-          message.textContent = error instanceof Error ? error.message : 'Не удалось сохранить заявку.';
-          save.disabled = false;
-        }
-      });
-
-      remove.addEventListener('click', async () => {
-        if (!entry.id) return;
-        if (!window.confirm('Удалить заявку ' + slot + ' из делегации UBM?')) return;
-        remove.disabled = true;
-        message.textContent = 'Удаляем заявку…';
-        try {
-          await window.SpringVisionAPI.request('admin_delete_ubm_entry', { slot });
-          await Promise.all([loadAdminUbmEntries(), loadUbmEntries()]);
-          toast('Заявка ' + slot + ' удалена');
-        } catch (error) {
-          message.textContent = error instanceof Error ? error.message : 'Не удалось удалить заявку.';
-          remove.disabled = false;
-        }
-      });
-
-      card.append(header, artistField.label, songField.label, linkField.label, actions, message);
-      root.append(card);
-    }
-  };
-
-  const loadAdminUbmEntries = async () => {
-    const result = await window.SpringVisionAPI.request('admin_list_ubm_entries');
-    renderAdminUbmEntries(result.entries || []);
-  };
-
   const loadAdminApplications = async () => {
     const seasonId = await selectedSeason('#adminAppSeason');
     const result = await window.SpringVisionAPI.request('admin_list_submissions', { seasonId });
@@ -609,10 +428,7 @@
     if (!currentIsAdmin) { toast('Нет доступа к этому разделу.'); return; }
     try {
 
-      if (section === 'ubm') {
-        window.location.href = 'ubm.html#admin';
-        return;
-      } else if (section === 'applications') {
+      if (section === 'applications') {
 
         showAdminDialog('Модерация заявок',`<div class="admin-form-row"><label>Сезон<div class="season-select-wrap"><button type="button" id="adminAppSeasonTrigger" class="season-select-trigger" aria-expanded="false">Список сезонов… <span>⌄</span></button><div id="adminAppSeasonMenu" class="season-select-menu" hidden></div><select id="adminAppSeason" class="season-select-native" required aria-hidden="true" tabindex="-1"></select></div></label><button type="button" class="button button-small" id="loadAdminApps">Обновить</button></div><div class="admin-inline-actions"><button type="button" class="button button-ghost button-small" id="downloadRecaps">Скачать все рекапы ZIP</button></div><div id="adminApplicationsList" class="admin-applications-list"></div>`);
         const appSeasons = await fillSeasonSelect($('#adminAppSeason'));
@@ -2065,4 +1881,160 @@
   } else {
     $('#seasonStatus').textContent = 'Сервер не подключён';
   }
+
+  const initVisualExperience = () => {
+    const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || false;
+    const cardSelector = '.season-card,.info-card,.step-card,.admin-tile,.recap-item,.archive-seasons > *, .final-media-panel,.voting-content > *, .results-content > *';
+    let revealObserver = null;
+    if ('IntersectionObserver' in window && !reducedMotion) {
+      revealObserver = new IntersectionObserver(entries => {
+        entries.forEach(entry => {
+          if (entry.isIntersecting) {
+            entry.target.classList.add('sv-visible');
+            revealObserver.unobserve(entry.target);
+          }
+        });
+      }, { threshold: 0.12, rootMargin: '0px 0px -35px 0px' });
+    }
+
+    const enhanceCard = node => {
+      if (!(node instanceof HTMLElement)) return;
+      if (!node.classList.contains('sv-reveal')) {
+        node.classList.add('sv-reveal');
+        if (revealObserver) revealObserver.observe(node);
+        else node.classList.add('sv-visible');
+      }
+      if (node.dataset.svTiltReady) return;
+      node.dataset.svTiltReady = '1';
+      node.addEventListener('pointermove', event => {
+        if (reducedMotion || event.pointerType === 'touch') return;
+        const rect = node.getBoundingClientRect();
+        const px = (event.clientX - rect.left) / Math.max(1, rect.width);
+        const py = (event.clientY - rect.top) / Math.max(1, rect.height);
+        node.style.setProperty('--sv-tilt-x', ((px - 0.5) * 7).toFixed(2) + 'deg');
+        node.style.setProperty('--sv-tilt-y', ((0.5 - py) * 7).toFixed(2) + 'deg');
+      });
+      node.addEventListener('pointerleave', () => {
+        node.style.removeProperty('--sv-tilt-x');
+        node.style.removeProperty('--sv-tilt-y');
+      });
+    };
+    const enhanceTree = root => {
+      if (!(root instanceof Element || root instanceof Document)) return;
+      if (root instanceof Element && root.matches(cardSelector)) enhanceCard(root);
+      root.querySelectorAll?.(cardSelector).forEach(enhanceCard);
+    };
+    enhanceTree(document);
+    const main = document.querySelector('main');
+    if (main && 'MutationObserver' in window) {
+      const observer = new MutationObserver(records => records.forEach(record =>
+        record.addedNodes.forEach(node => {
+          if (node instanceof Element) enhanceTree(node);
+        })
+      ));
+      observer.observe(main, { childList: true, subtree: true });
+    }
+
+    if (!document.querySelector('.winter-snow-layer')) {
+      const snow = document.createElement('div');
+      snow.className = 'winter-snow-layer';
+      snow.setAttribute('aria-hidden', 'true');
+      const flakes = document.createDocumentFragment();
+      for (let i = 0; i < (window.innerWidth < 600 ? 15 : 25); i++) {
+        const flake = document.createElement('span');
+        flake.className = 'winter-snowflake';
+        flake.textContent = i % 4 === 0 ? '✦' : '•';
+        flake.style.left = (Math.random() * 100).toFixed(2) + '%';
+        flake.style.setProperty('--snow-size', (3 + Math.random() * 7).toFixed(1) + 'px');
+        flake.style.setProperty('--snow-duration', (11 + Math.random() * 16).toFixed(1) + 's');
+        flake.style.setProperty('--snow-delay', (-Math.random() * 24).toFixed(1) + 's');
+        flake.style.setProperty('--snow-drift', ((Math.random() - 0.5) * 130).toFixed(0) + 'px');
+        flakes.append(flake);
+      }
+      snow.append(flakes);
+      document.body.append(snow);
+    }
+
+    if (!document.querySelector('.snowman-fab')) {
+      const snowman = document.createElement('button');
+      snowman.type = 'button';
+      snowman.className = 'snowman-fab';
+      snowman.setAttribute('aria-label', 'Снеговик. Нажми, чтобы услышать его реплику.');
+      snowman.innerHTML = '<span class="snowman-speech" aria-live="polite" hidden></span><span class="snowman-figure" aria-hidden="true"><i class="snowman-arm snowman-arm-left"></i><i class="snowman-arm snowman-arm-right"></i><i class="snowman-hat"></i><i class="snowman-head"><b class="snowman-eye snowman-eye-left"></b><b class="snowman-eye snowman-eye-right"></b><b class="snowman-nose"></b><b class="snowman-smile"></b></i><i class="snowman-scarf"></i><i class="snowman-body"></i><i class="snowman-buttons"></i><i class="snowman-base"></i></span><span class="snowman-label">Тапни меня</span>';
+      document.body.append(snowman);
+      const speech = snowman.querySelector('.snowman-speech');
+      const lines = [
+        'Привет! Я отвечаю за зимнее настроение и сомнительные каламбуры.',
+        'Не забудь заглянуть в архив. Там кое-кто прячется.',
+        'Я бы тоже участвовал в конкурсе, но у меня вечный холодный вокал.',
+        'Секретный совет: тапай по маленьким человечкам на странице.',
+        'Кажется, я видел Käärijä возле сцены. Или это был зелёный сугроб?',
+        'Тут так красиво, что я почти растаял. Почти.',
+        'Секрет открыт: SpringVision теперь официально под снегом!'
+      ];
+      let taps = 0;
+      let hideTimer = 0;
+      snowman.addEventListener('click', () => {
+        taps++;
+        snowman.classList.remove('is-tapped');
+        void snowman.offsetWidth;
+        snowman.classList.add('is-tapped');
+        speech.textContent = taps === 5
+          ? 'Пять тапов! Ты нашёл мой секретный режим. Снегопад усиливается!'
+          : taps >= 10
+            ? 'Десять тапов! Лови золотую морковку. Ты настоящий хранитель зимы.'
+            : lines[(taps - 1) % lines.length];
+        speech.hidden = false;
+        snowman.classList.toggle('is-golden', taps >= 10);
+        window.clearTimeout(hideTimer);
+        hideTimer = window.setTimeout(() => { speech.hidden = true; }, 5200);
+      });
+    }
+
+    const eggs = [
+      { host: '.hero-art', cls: 'egg-kari', name: 'Käärijä', meta: 'Евровидение · Финляндия', speech: 'Слишком тихо. Где здесь кнопка максимального хаоса?', outfit: 'lime', hair: 'dark' },
+      { host: '.season-section', cls: 'egg-loreen', name: 'Loreen', meta: 'Евровидение · Швеция', speech: 'Я проверила сцену. Свет, атмосфера и немного магии уже на месте.', outfit: 'silver', hair: 'dark' },
+      { host: '.recaps-section', cls: 'egg-nemo', name: 'Nemo', meta: 'Евровидение · Швейцария', speech: 'Баланс найден: музыка, немного блёсток и ни одной скучной карточки.', outfit: 'pink', hair: 'rose' },
+      { host: '.archive-section', cls: 'egg-baby', name: 'Baby Lasagna', meta: 'Евровидение · Хорватия', speech: 'Мяу. Я проверяю архив на наличие котов и спрятанных сюрпризов.', outfit: 'white', hair: 'dark' },
+      { host: '.rules-section', cls: 'egg-maneskin', name: 'Måneskin', meta: 'SpringVision · сезон 2', speech: 'Слишком прилично. Добавьте карточкам немного рок-н-ролла.', outfit: 'rock', hair: 'dark' },
+      { host: '.footer', cls: 'egg-jj', name: 'JJ', meta: 'SpringVision · сезон 2', speech: 'Я бы спел это высоко, но у вас уже есть кнопка «Наверх».', outfit: 'blue', hair: 'blond' },
+      { host: '.season-main', cls: 'egg-vab', name: 'VÆB', meta: 'SpringVision · сезон 2', speech: 'Мы нашли пасхалку. Теперь сделаем вид, что так и планировали.', outfit: 'violet', hair: 'dark' },
+      { host: '.recaps-section', cls: 'egg-joker', name: 'Joker Out', meta: 'SpringVision · сезон 2', speech: 'Мы спрятались среди рекапов. Тут никто не ждёт рок-группу.', outfit: 'green', hair: 'brown' }
+    ];
+    eggs.forEach(item => {
+      const host = document.querySelector(item.host);
+      if (!host || host.querySelector('.' + item.cls)) return;
+      if (getComputedStyle(host).position === 'static') host.style.position = 'relative';
+      const egg = document.createElement('button');
+      egg.type = 'button';
+      egg.className = 'secret-artist ' + item.cls + ' outfit-' + item.outfit + ' hair-' + item.hair;
+      egg.setAttribute('aria-label', 'Секретная мини-фигурка. Нажми, чтобы узнать, кто это.');
+      egg.title = 'Кажется, здесь кто-то спрятался…';
+      const avatar = document.createElement('span');
+      avatar.className = 'egg-avatar';
+      avatar.setAttribute('aria-hidden', 'true');
+      avatar.innerHTML = '<i class="egg-hair"></i><i class="egg-face"><b></b><b></b><em></em></i><i class="egg-body"></i><i class="egg-mic">♪</i>';
+      const bubble = document.createElement('span');
+      bubble.className = 'egg-bubble';
+      bubble.setAttribute('aria-live', 'polite');
+      const name = document.createElement('strong');
+      name.textContent = item.name;
+      const meta = document.createElement('small');
+      meta.textContent = item.meta;
+      const quote = document.createElement('span');
+      quote.textContent = '«' + item.speech + '»';
+      bubble.append(name, meta, quote);
+      egg.append(avatar, bubble);
+      egg.addEventListener('click', event => {
+        event.stopPropagation();
+        document.querySelectorAll('.secret-artist.is-speaking').forEach(other => {
+          if (other !== egg) other.classList.remove('is-speaking');
+        });
+        egg.classList.toggle('is-speaking');
+      });
+      host.append(egg);
+    });
+  };
+  initVisualExperience();
+
 })();
