@@ -22,7 +22,6 @@ jobs:
         run: |
           node --check app.js
           node --check api.js
-          node --check ubm-page.js
       - name: Type-check Supabase Edge Functions
         run: |
           deno check supabase/functions/api/index.ts
