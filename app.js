@@ -2077,17 +2077,24 @@
       credit.rel = 'noopener noreferrer';
       credit.textContent = item.credit + ' ↗';
       bubble.append(name, meta, quote, credit);
-      egg.append(photo, bubble);
+      egg.append(photo);
+      document.body.append(bubble);
       egg.addEventListener('click', event => {
         event.stopPropagation();
-        document.querySelectorAll('.secret-artist.is-speaking').forEach(other => {
-          if (other !== egg) other.classList.remove('is-speaking');
-        });
-        egg.classList.toggle('is-speaking');
+        const willOpen = !egg.classList.contains('is-speaking');
+        document.querySelectorAll('.secret-artist.is-speaking').forEach(other => other.classList.remove('is-speaking'));
+        document.querySelectorAll('.egg-bubble.is-open').forEach(other => other.classList.remove('is-open'));
+        egg.classList.toggle('is-speaking', willOpen);
+        bubble.classList.toggle('is-open', willOpen);
       });
       host.append(egg);
     });
 
+    document.addEventListener('pointerdown', event => {
+      if (event.target instanceof Element && event.target.closest('.secret-artist, .egg-bubble')) return;
+      document.querySelectorAll('.secret-artist.is-speaking').forEach(other => other.classList.remove('is-speaking'));
+      document.querySelectorAll('.egg-bubble.is-open').forEach(other => other.classList.remove('is-open'));
+    });
     const collectibles = new Set();
     const status = document.querySelector('#winterQuestProgress');
     const gifts = [...document.querySelectorAll('.winter-gift[data-sv-collect]')];
