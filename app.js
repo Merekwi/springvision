@@ -17,11 +17,11 @@
       if (icon) icon.textContent = dark ? '☀' : '☾';
       if (label) label.textContent = dark ? 'Весенняя тема' : 'Тёмная тема';
     }
-    if (themeColorMeta) themeColorMeta.setAttribute('content', dark ? '#18241e' : '#bacdb8');
+    if (themeColorMeta) themeColorMeta.setAttribute('content', dark ? '#101a31' : '#dceaf6');
     const telegramApp = window.Telegram?.WebApp;
     try {
-      telegramApp?.setHeaderColor?.(dark ? '#18241e' : '#bacdb8');
-      telegramApp?.setBackgroundColor?.(dark ? '#18241e' : '#bacdb8');
+      telegramApp?.setHeaderColor?.(dark ? '#101a31' : '#dceaf6');
+      telegramApp?.setBackgroundColor?.(dark ? '#101a31' : '#dceaf6');
     } catch (_) {}
     if (persist) {
       try { localStorage.setItem('springvision-theme', dark ? 'dark' : 'spring'); } catch (_) {}
@@ -2099,6 +2099,8 @@
     };
     const celebrate = () => {
       document.body.classList.add('winter-quest-complete');
+      const ending = document.querySelector('#winterSecretEnding');
+      if (ending) ending.hidden = false;
       showSpeech('Ты собрал подарок, колокольчик и звезду! Тайная глава открыта. С праздником, хранитель SpringVision!');
       if (reducedMotion) return;
       const burst = document.createDocumentFragment();
