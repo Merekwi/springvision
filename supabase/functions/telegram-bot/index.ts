@@ -248,7 +248,7 @@ Deno.serve(async (request: Request) => {
         const ownerId = Number(Deno.env.get("SPRINGVISION_OWNER_TELEGRAM_ID") || 0);
         if (ownerId && chatId === ownerId) {
           await sendDirect(token, chatId,
-            "✅ SpringVision подключён. Отчёты по жюри приходят автоматически каждые 5 часов во время голосования.\\n\\nКоманды администратора:\\n/shame_report — повторить отчёт по жюри.\\n/ubm_post — получить публикацию с кнопкой голосования UBM.");
+            "✅ SpringVision подключён. Отчёты по жюри приходят автоматически каждые 5 часов во время голосования.\\n\\nКоманды администратора:\\n/shame_report — повторить отчёт по жюри.");
         } else {
           await sendReply(token, chatId, Number(message.message_id));
         }
